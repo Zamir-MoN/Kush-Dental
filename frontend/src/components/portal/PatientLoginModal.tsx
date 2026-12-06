@@ -55,6 +55,7 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
   const { login, loginWithGoogle, isAuthenticated: isPatientAuth } = usePatientAuth();
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleCallbackRef = useRef<(response: { credential?: string }) => void>(() => {});
 
   // If already authenticated when modal opens or becomes authenticated, close modal & redirect
   useEffect(() => {
@@ -69,14 +70,17 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
     }
   }, [isOpen, isStaffAuth, isPatientAuth, onClose, navigate]);
 
-  // Lock background scrolling and Lenis while modal is open
+  // Lock background scrolling and Lenis while modal is open (compensating scrollbar width to prevent layout shift)
   useEffect(() => {
     if (!isOpen) return;
 
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
     const originalOverflow = document.body.style.overflow;
-    const originalTouchAction = document.body.style.touchAction;
+    const originalPaddingRight = document.body.style.paddingRight;
     document.body.style.overflow = 'hidden';
-    document.body.style.touchAction = 'none';
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
 
     const lenisInstance = typeof window !== 'undefined' ? (window as any).__lenis : null;
     if (lenisInstance && typeof lenisInstance.stop === 'function') {
@@ -85,7 +89,7 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
 
     return () => {
       document.body.style.overflow = originalOverflow;
-      document.body.style.touchAction = originalTouchAction;
+      document.body.style.paddingRight = originalPaddingRight;
       if (lenisInstance && typeof lenisInstance.start === 'function') {
         lenisInstance.start();
       }
@@ -172,7 +176,11 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
     }
   }, [loginWithGoogle, setAuthenticatedUser, onSuccess, onClose, navigate]);
 
-  // Initialize Google Identity Services
+  useEffect(() => {
+    googleCallbackRef.current = handleGoogleCredentialResponse;
+  }, [handleGoogleCredentialResponse]);
+
+  // Initialize Google Identity Services (only once per modal open; never re-wipe on callback identity changes)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -186,7 +194,7 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
         if (window.google?.accounts?.id && googleBtnContainerRef.current) {
           window.google.accounts.id.initialize({
             client_id: googleClientId,
-            callback: handleGoogleCredentialResponse,
+            callback: (res: { credential?: string }) => googleCallbackRef.current(res),
             auto_select: false,
             cancel_on_tap_outside: true,
           });
@@ -238,7 +246,7 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
         return () => existingScript.removeEventListener('load', initGoogle);
       }
     }
-  }, [isOpen, googleClientId, handleGoogleCredentialResponse]);
+  }, [isOpen, googleClientId]);
 
   const modalContent = (
     <AnimatePresence>
@@ -254,19 +262,19 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="fixed inset-0 bg-black/65 sm:bg-black/60 sm:backdrop-blur-sm"
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="fixed inset-0 bg-black/65 transform-gpu"
             onClick={onClose}
             aria-hidden="true"
           />
 
           {/* Modal Container */}
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative my-auto w-full max-w-md rounded-3xl bg-[#FAF7F2] border border-[#DDD5C5] shadow-[0_24px_64px_rgba(20,21,24,0.24)] p-5 sm:p-8 overflow-hidden z-10"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="relative my-auto w-full max-w-md rounded-3xl bg-[#FAF7F2] border border-[#DDD5C5] shadow-[0_24px_64px_rgba(20,21,24,0.24)] p-5 sm:p-8 overflow-hidden z-10 transform-gpu"
           >
             {/* Top Luxury Gold Sheen Accent Line */}
             <div className="absolute top-0 left-8 right-8 h-[2px] bg-gradient-to-r from-transparent via-[#DCA51B] to-transparent pointer-events-none" />
@@ -435,7 +443,7 @@ export const PatientLoginModal: React.FC<PatientLoginModalProps> = ({
                     <div 
                       id="google-patient-signin-btn-container"
                       ref={googleBtnContainerRef} 
-                      className="flex items-center justify-center w-full min-h-[44px]"
+                      className={`flex items-center justify-center w-full min-h-[44px] transition-opacity duration-150 ${googleStatus === 'ready' ? 'opacity-100' : 'opacity-0'}`}
                     />
                     {googleStatus === 'unconfigured' && (
                       <div 
