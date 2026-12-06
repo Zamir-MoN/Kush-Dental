@@ -33,8 +33,14 @@ async def test_doctor_can_list_users(client: AsyncClient, doctor_auth_headers: d
     assert resp.status_code == 200
 
 async def test_staff_cannot_delete_lead(client: AsyncClient, staff_auth_headers: dict):
-    resp = await client.delete(f"/api/v1/leads/{uuid.uuid4()}", headers=staff_auth_headers)
-    assert resp.status_code == 403
+    from app.core.config import settings
+    orig = settings.ENABLE_MANUAL_DELETE
+    settings.ENABLE_MANUAL_DELETE = False
+    try:
+        resp = await client.delete(f"/api/v1/leads/{uuid.uuid4()}", headers=staff_auth_headers)
+        assert resp.status_code == 403
+    finally:
+        settings.ENABLE_MANUAL_DELETE = orig
 
 async def test_staff_can_post_patch_patients(client: AsyncClient, staff_auth_headers: dict, db_patient):
     # POST

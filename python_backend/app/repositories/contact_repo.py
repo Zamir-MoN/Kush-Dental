@@ -10,9 +10,9 @@ from app.schemas.contact import ContactCreate, ContactUpdate
 
 async def get_by_id(db: AsyncSession, contact_id: UUID) -> Optional[Tuple[Contact, Optional[Patient], Optional[Lead], Optional[Appointment]]]:
     query = select(Contact, Patient, Lead, Appointment)\
-        .outerjoin(Patient, Contact.patientId == Patient.id)\
-        .outerjoin(Lead, Contact.leadId == Lead.id)\
-        .outerjoin(Appointment, Contact.appointmentId == Appointment.id)\
+        .outerjoin(Patient, (Contact.patientId == Patient.id) & (Patient.deletedAt.is_(None)))\
+        .outerjoin(Lead, (Contact.leadId == Lead.id) & (Lead.deletedAt.is_(None)))\
+        .outerjoin(Appointment, (Contact.appointmentId == Appointment.id) & (Appointment.deletedAt.is_(None)))\
         .where(Contact.id == contact_id, Contact.deletedAt.is_(None))
     result = await db.execute(query)
     row = result.first()
@@ -35,9 +35,9 @@ async def get_contacts(
     q: Optional[str] = None
 ) -> Tuple[List[Tuple[Contact, Optional[Patient], Optional[Lead], Optional[Appointment]]], int]:
     base_query = select(Contact, Patient, Lead, Appointment)\
-        .outerjoin(Patient, Contact.patientId == Patient.id)\
-        .outerjoin(Lead, Contact.leadId == Lead.id)\
-        .outerjoin(Appointment, Contact.appointmentId == Appointment.id)\
+        .outerjoin(Patient, (Contact.patientId == Patient.id) & (Patient.deletedAt.is_(None)))\
+        .outerjoin(Lead, (Contact.leadId == Lead.id) & (Lead.deletedAt.is_(None)))\
+        .outerjoin(Appointment, (Contact.appointmentId == Appointment.id) & (Appointment.deletedAt.is_(None)))\
         .where(Contact.deletedAt.is_(None))
     
     count_base = select(Contact).where(Contact.deletedAt.is_(None))
@@ -57,16 +57,14 @@ async def get_contacts(
     if q:
         search_term = f"%{q}%"
         search_cond = (
-            Patient.fullName.ilike(search_term) |
-            Patient.phone.ilike(search_term) |
-            Lead.name.ilike(search_term) |
-            Lead.phone.ilike(search_term)
+            ((Patient.fullName.ilike(search_term) | Patient.phone.ilike(search_term)) & Patient.deletedAt.is_(None)) |
+            ((Lead.name.ilike(search_term) | Lead.phone.ilike(search_term)) & Lead.deletedAt.is_(None))
         )
         base_query = base_query.where(search_cond)
         
         # for count, need to join manually if searching
-        count_base = count_base.outerjoin(Patient, Contact.patientId == Patient.id)\
-                               .outerjoin(Lead, Contact.leadId == Lead.id)\
+        count_base = count_base.outerjoin(Patient, (Contact.patientId == Patient.id) & (Patient.deletedAt.is_(None)))\
+                               .outerjoin(Lead, (Contact.leadId == Lead.id) & (Lead.deletedAt.is_(None)))\
                                .where(search_cond)
 
     count_query = select(func.count()).select_from(count_base.subquery())

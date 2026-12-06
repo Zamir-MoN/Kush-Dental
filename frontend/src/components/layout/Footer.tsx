@@ -1,9 +1,16 @@
 import { Link, useLocation } from 'react-router-dom';
 import { BrandLogo } from './BrandLogo';
 import { MapPin, Phone, Mail } from 'lucide-react';
+import { useCookieConsent } from '../../context/CookieConsentContext';
+import { usePatientAuth } from '../../context/PatientAuthContext';
+import { CLINIC_INFO } from '../../data/clinic.ts';
+
+export const CLINIC_MAP_URL = CLINIC_INFO.mapUrl;
 
 export const Footer = () => {
   const location = useLocation();
+  const { openPreferences } = useCookieConsent();
+  const { isAuthenticated } = usePatientAuth();
 
   if (location.pathname.startsWith('/staff')) {
     return null;
@@ -54,45 +61,53 @@ export const Footer = () => {
 
           {/* Quick Links (Col 6-7) */}
           <div className="lg:col-span-2">
-            <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
               QUICK LINKS
-            </h4>
-            <nav className="text-zinc-400 text-sm flex flex-col space-y-3.5 font-sans">
+            </p>
+            <nav aria-label="Quick links navigation" className="text-zinc-400 text-sm flex flex-col space-y-3.5 font-sans">
               <Link to="/" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Home</Link>
               <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Services</Link>
               <Link to="/about" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">About Us</Link>
-              <Link to="/blog" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Journal & Blog</Link>
-              <Link to="/book" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Book Consultation</Link>
+              <Link to="/blog" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Journal &amp; Blog</Link>
+              <Link to={isAuthenticated ? "/book" : "/#contact"} className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">{isAuthenticated ? 'Book Consultation' : 'Send an Inquiry'}</Link>
+              <Link to="/urgent-visit" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Emergency &amp; Urgent Care</Link>
             </nav>
           </div>
 
           {/* Treatment Directory (Col 8-9) */}
           <div className="lg:col-span-2">
-            <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
               TREATMENTS
-            </h4>
-            <nav className="text-zinc-400 text-sm flex flex-col space-y-3.5 font-sans">
-              <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Dental Implants</Link>
-              <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Smile Design</Link>
-              <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Clear Aligners</Link>
-              <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Root Canal Care</Link>
-              <Link to="/services" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Crown & Bridge</Link>
+            </p>
+            <nav aria-label="Treatments directory navigation" className="text-zinc-400 text-sm flex flex-col space-y-3.5 font-sans">
+              <Link to="/services/dental-implants" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Dental Implants</Link>
+              <Link to="/services/smile-design" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Smile Design</Link>
+              <Link to="/services/clear-aligners" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Clear Aligners</Link>
+              <Link to="/services/root-canal-treatment" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Root Canal Care</Link>
+              <Link to="/services/crown-and-bridge" className="hover:text-[#DCA51B] hover:translate-x-1.5 transition-all duration-200 w-max inline-block">Crown &amp; Bridge</Link>
+              <Link to="/services" className="text-xs font-semibold text-[#DCA51B] hover:underline hover:translate-x-1.5 transition-all duration-200 w-max inline-block pt-1">View All 12 Treatments &rarr;</Link>
             </nav>
           </div>
 
           {/* Contact & Hours (Col 10-12) */}
           <div className="lg:col-span-3">
-            <h4 className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
-              CLINIC & HOURS
-            </h4>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#DCA51B] mb-6 font-sans">
+              CLINIC &amp; HOURS
+            </p>
             <div className="text-zinc-400 text-sm space-y-4 font-sans">
-              <div className="flex items-start gap-3 group">
-                <MapPin className="w-4 h-4 text-[#DCA51B] shrink-0 mt-1 group-hover:scale-110 transition-transform duration-200" />
-                <span className="group-hover:text-zinc-200 transition-colors">Kush Dental Clinic, Marathahalli, Bangalore</span>
-              </div>
+              <a 
+                href={CLINIC_MAP_URL}
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="flex items-start gap-3 group hover:text-[#DCA51B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA51B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#121316] rounded-sm transition-colors"
+                aria-label="Open Kush Dental Clinic location in Google Maps"
+              >
+                <MapPin className="w-4 h-4 text-[#DCA51B] shrink-0 mt-1 group-hover:scale-110 transition-transform duration-200" aria-hidden="true" />
+                <span className="group-hover:text-zinc-200 transition-colors">1st Floor, 522, near Ironhill Restaurant, Kaveri Layout, Marathahalli Village, Bengaluru 560037</span>
+              </a>
               <div className="flex items-center gap-3 group">
                 <Phone className="w-4 h-4 text-[#DCA51B] shrink-0 group-hover:scale-110 transition-transform duration-200" />
-                <a href="tel:9341131921" className="hover:text-[#DCA51B] transition-colors">9341131921</a>
+                <a href="tel:+919341131921" className="hover:text-[#DCA51B] transition-colors">+91 93411 31921</a>
               </div>
               <div className="flex items-center gap-3 group">
                 <Mail className="w-4 h-4 text-[#DCA51B] shrink-0 group-hover:scale-110 transition-transform duration-200" />
@@ -103,11 +118,29 @@ export const Footer = () => {
 
         </div>
 
+        {/* Clinical Disclaimer */}
+        <div 
+          data-testid="clinical-disclaimer"
+          className="mb-8 pt-8 border-t border-white/10 text-[11px] sm:text-xs text-zinc-400 font-sans leading-relaxed"
+        >
+          <p>
+            <strong className="text-zinc-300 font-medium">Clinical Disclaimer:</strong> The information provided on this website is for general educational and informational purposes only and does not constitute formal medical or dental advice, diagnosis, or treatment. Individual clinical outcomes, recovery timelines, and restoration longevity vary based on individual oral health, systemic conditions, bone biology, and adherence to prescribed aftercare. All diagnoses and personalized treatment recommendations are determined in person following a comprehensive clinical examination by our licensed dental specialists.
+          </p>
+        </div>
+
         {/* Bottom Bar & Copyright */}
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-white/10 text-xs text-zinc-500 font-sans">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-white/10 text-xs text-zinc-400 font-sans">
           <p>© {new Date().getFullYear()} Kush Dental Clinic. All Rights Reserved.</p>
           
           <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={openPreferences}
+              data-testid="footer-cookie-preferences"
+              className="hover:text-zinc-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#DCA51B] rounded-xs"
+            >
+              Cookie Preferences
+            </button>
             <Link to="/privacy-policy" className="hover:text-zinc-300 transition-colors">Privacy Policy</Link>
             <Link to="/terms-of-service" className="hover:text-zinc-300 transition-colors">Terms of Service</Link>
           </div>

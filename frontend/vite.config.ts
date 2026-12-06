@@ -2,7 +2,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -12,8 +11,13 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'https://kushdental.in',
         changeOrigin: true,
+        secure: false,
+        headers: {
+          Origin: 'https://kushdental.in',
+          Referer: 'https://kushdental.in/',
+        },
       },
     },
   },
@@ -22,11 +26,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id: string) {
-          if (id.includes('node_modules')) {
-            if (id.includes('framer-motion')) return 'vendor-motion';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('gsap') || id.includes('lenis')) return 'vendor-scroll';
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) return 'vendor-react';
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('node_modules')) {
+            // Isolate large presentation and animation libraries into dedicated cached vendor chunks
+            if (norm.includes('framer-motion')) return 'vendor-motion';
+            if (norm.includes('lucide-react')) return 'vendor-icons';
+            if (norm.includes('gsap') || norm.includes('lenis')) return 'vendor-scroll';
           }
         },
       },

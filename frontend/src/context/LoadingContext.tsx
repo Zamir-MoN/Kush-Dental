@@ -6,7 +6,7 @@ interface LoadingContextType {
 }
 
 const LoadingContext = createContext<LoadingContextType>({
-  isLoaded: false,
+  isLoaded: true,
   setIsLoaded: () => {},
 });
 
@@ -21,3 +21,4 @@ export const LoadingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 };
 
 export const useLoading = () => useContext(LoadingContext);
+

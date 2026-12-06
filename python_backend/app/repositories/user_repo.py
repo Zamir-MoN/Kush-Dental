@@ -16,7 +16,8 @@ async def get_by_id_for_update(db: AsyncSession, user_id: UUID) -> Optional[User
     return result.scalar_one_or_none()
 
 async def get_by_email(db: AsyncSession, email: str) -> Optional[User]:
-    result = await db.execute(select(User).where(User.email == email))
+    normalized_email = (email or "").strip().lower()
+    result = await db.execute(select(User).where(func.lower(User.email) == normalized_email))
     return result.scalar_one_or_none()
 
 async def create(db: AsyncSession, user_in: UserCreate, hashed_password: str) -> User:

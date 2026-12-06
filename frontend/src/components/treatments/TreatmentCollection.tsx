@@ -46,7 +46,7 @@ export const TreatmentCollection = () => {
         </div>
         
         <div className="space-y-2.5 max-w-4xl mx-auto reveal-up">
-          {treatments.map((treatment, i) => {
+          {treatments.slice(0, 5).map((treatment, i) => {
             const isExpanded = expandedIndex === i;
             const TreatmentIcon = getTreatmentIcon(i);
             
@@ -104,7 +104,7 @@ export const TreatmentCollection = () => {
                       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] as const }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 sm:px-6 pb-6 pt-1 max-w-3xl">
+                      <div className="px-4 sm:px-6 pb-5 sm:pb-6 pt-1 w-full">
                         <p className="text-zinc-600 text-xs sm:text-sm leading-relaxed mb-4 font-sans font-light">
                           {treatment.description}
                         </p>
@@ -118,12 +118,22 @@ export const TreatmentCollection = () => {
                           ))}
                         </div>
                         
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {treatment.metadata.map((meta, idx) => (
-                            <span key={idx} className="bg-[#FAF7F2] border border-[#E8E2D5] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold text-zinc-600">
-                              {meta}
-                            </span>
-                          ))}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E8E2D5]/70 mt-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {treatment.metadata.map((meta, idx) => (
+                              <span key={idx} className="bg-[#FAF7F2] border border-[#E8E2D5] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold text-zinc-600">
+                                {meta}
+                              </span>
+                            ))}
+                          </div>
+                          <Link 
+                            to={`/services/${treatment.slug}`}
+                            className="text-xs font-bold uppercase tracking-wider text-zinc-900 hover:text-[#DCA51B] inline-flex items-center gap-1.5 transition-colors group/link"
+                            aria-label={`Detailed care guide for ${treatment.title}`}
+                          >
+                            <span>Learn More</span>
+                            <span className="text-[#DCA51B] group-hover/link:translate-x-0.5 transition-transform">&rarr;</span>
+                          </Link>
                         </div>
                       </div>
                     </motion.div>

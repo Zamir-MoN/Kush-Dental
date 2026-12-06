@@ -15,7 +15,8 @@ async def test_1_home_inquiry(client: AsyncClient, db_session: AsyncSession):
         "name": "Inquiry User",
         "email": "inquiry@example.com",
         "phone": phone,
-        "captcha_token": "1x00000000000000000000AA"
+        "captcha_token": "1x00000000000000000000AA",
+        "privacyConsent": True
     }
     
     # Get initial counts
@@ -66,7 +67,8 @@ async def test_2_public_booking(client: AsyncClient, db_session: AsyncSession):
         "phone": phone,
         "desiredTreatment": "Checkup",
         "captcha_token": "1x00000000000000000000AA",
-        "startsAt": starts.isoformat()
+        "startsAt": starts.isoformat(),
+        "privacyConsent": True
     }
     
     # Get initial counts
@@ -109,7 +111,8 @@ async def test_3_booking_validation(client: AsyncClient, db_session: AsyncSessio
         "name": "Invalid Booking",
         "email": "invalid@example.com",
         "phone": phone,
-        "captcha_token": "1x00000000000000000000AA"
+        "captcha_token": "1x00000000000000000000AA",
+        "privacyConsent": True
         # Missing startsAt
     }
     
@@ -137,7 +140,8 @@ async def test_4_workflow_separation(client: AsyncClient, db_session: AsyncSessi
         "email": "separation@example.com",
         "phone": phone,
         "captcha_token": "1x00000000000000000000AA",
-        "startsAt": starts.isoformat() # Providing startsAt to /leads should still just create a Lead
+        "startsAt": starts.isoformat(), # Providing startsAt to /leads should still just create a Lead
+        "privacyConsent": True
     }
     
     res_apt = await db_session.execute(text('SELECT count(*) FROM "Appointment"'))
@@ -154,4 +158,58 @@ async def test_4_workflow_separation(client: AsyncClient, db_session: AsyncSessi
     # Ensure no appointment was created
     res_apt = await db_session.execute(text('SELECT count(*) FROM "Appointment"'))
     assert res_apt.scalar() == initial_apts
+
+
+@pytest.mark.asyncio
+async def test_5_public_lead_missing_privacy_consent_rejected(client: AsyncClient):
+    """TEST 5 - Missing privacy consent on /leads returns 422."""
+    payload = {
+        "name": "No Consent",
+        "email": "noconsent@example.com",
+        "phone": "+19998887777",
+        "captcha_token": "1x00000000000000000000AA"
+    }
+    res = await client.post(
+        "/api/v1/public/leads",
+        json=payload,
+        headers={"X-Forwarded-For": "100.1.1.5", "Idempotency-Key": str(uuid.uuid4())}
+    )
+    assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_6_public_lead_false_privacy_consent_rejected(client: AsyncClient):
+    """TEST 6 - False privacy consent on /leads returns 422."""
+    payload = {
+        "name": "False Consent",
+        "email": "false@example.com",
+        "phone": "+19998887777",
+        "captcha_token": "1x00000000000000000000AA",
+        "privacyConsent": False
+    }
+    res = await client.post(
+        "/api/v1/public/leads",
+        json=payload,
+        headers={"X-Forwarded-For": "100.1.1.6", "Idempotency-Key": str(uuid.uuid4())}
+    )
+    assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_7_public_appointment_missing_privacy_consent_rejected(client: AsyncClient):
+    """TEST 7 - Missing privacy consent on /appointments returns 422."""
+    now = datetime.now(timezone.utc)
+    payload = {
+        "name": "No Consent Appt",
+        "email": "noconsent_appt@example.com",
+        "phone": "+19998887777",
+        "captcha_token": "1x00000000000000000000AA",
+        "startsAt": (now + timedelta(days=1)).isoformat()
+    }
+    res = await client.post(
+        "/api/v1/public/appointments",
+        json=payload,
+        headers={"X-Forwarded-For": "100.1.1.7", "Idempotency-Key": str(uuid.uuid4())}
+    )
+    assert res.status_code == 422
 

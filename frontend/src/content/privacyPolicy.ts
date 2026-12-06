@@ -57,17 +57,36 @@ We may share information with:
 - **Successors**, in connection with a merger, acquisition, or sale of business assets, subject to confidentiality;
 - With your **consent**, for any other purpose you approve.
 
-## 5. Cookies and Tracking Technologies
+## 5. Cookies, Browser Storage, and Consent Governance
 
-The Site may use cookies, pixels, or similar technologies to:
-- Remember your preferences;
-- Support the booking system;
-- Understand how visitors use the Site (analytics);
-- Improve Site performance and content.
+### a) Strictly Necessary Technologies
+We use essential cookies and browser storage strictly necessary to provide our services and ensure security:
+- **CSRF Token Cookie (\`csrf_token\`):** A security cookie used for double-submit Cross-Site Request Forgery protection on form submissions and API interactions.
+- **Staff Authentication Cookie (\`refresh_token\`):** A secure, HttpOnly session cookie restricted to \`/api/v1/auth\` used exclusively for authorized staff portal sessions.
+- **Cloudflare Turnstile:** An automated, privacy-preserving bot detection technology embedded on public booking, inquiry, and urgent visit forms to protect clinic systems against spam and automated abuse.
+- **Consent Storage (\`kush_cookie_consent_v1\`):** Local storage used solely to persist your cookie consent choice and policy version across visits so the consent prompt does not reappear unnecessarily.
+- **Application Recovery Storage:** Session storage (\`chunk_reload_attempted\`) used to gracefully recover if a script chunk fails to load following a software deployment.
 
-You can control cookies through your browser settings. Disabling cookies may affect booking system functionality. [List specific tools here if used, e.g., Google Analytics, Meta Pixel.]
+These essential storage mechanisms cannot be switched off, as the website and security features cannot function properly without them.
 
-## 6. Data Retention
+### b) Optional Technologies & Automated Gating
+Currently, **no third-party analytics trackers (such as Google Analytics / GA4) or advertising pixels (such as Meta Pixel) are deployed** on this website.
+
+Our system architecture enforces automated gating: if optional analytics or marketing technologies are introduced in the future, they are strictly blocked and will not load or set cookies unless you explicitly choose **Accept All** or enable them in your settings.
+
+### c) Cookie Consent Overlay & Your Choices
+When you first visit the Site without a saved preference, a blocking cookie-consent overlay is displayed:
+- **Accept All:** Records your permission to enable essential storage and allow optional analytics or marketing technologies if introduced.
+- **Reject Optional:** Records your refusal of all optional technologies. Only strictly necessary storage for security and functionality remains active.
+- **Your Freedom of Choice:** Reject Optional is fully supported. You are never required to accept optional cookies to browse the website, book an appointment, or request urgent dental care.
+
+### d) Changing Your Preferences
+You can review and change your cookie preferences at any time by clicking the **"Cookie Preferences"** link in the website footer. Changing your settings takes effect immediately.
+
+### e) Public Form Submissions & Purpose Limitation
+When submitting our Consultation Booking form, General Inquiry form, or Urgent Dental Visit form, you are asked to acknowledge our Privacy Policy. The personal information you provide (name, phone number, email, and description of dental concerns) is processed strictly to respond to your request, coordinate scheduling, and provide dental care. Optional marketing consent, if selected, is completely separate and is never a prerequisite for receiving care.
+
+*(Note: The technical descriptions above reflect the operational systems of Kush Dental Clinic and remain subject to formal ongoing review by clinic management and privacy counsel under the Digital Personal Data Protection Act, 2023.)*
 
 We retain information submitted through the Site — including booking data — only as long as necessary to fulfill the purpose it was collected for (e.g., managing your appointment) or as required by applicable law or professional record-keeping obligations.
 
@@ -101,9 +120,9 @@ We may update this Privacy Policy from time to time. Changes will be posted on t
 If you have questions about this Privacy Policy or wish to exercise your rights, please contact us at:
 
 **Kush Dental Clinic**
-Kush Dental Clinic, Marathahalli, Bangalore
+1st Floor, 522, near Ironhill Restaurant, Kaveri Layout, Marathahalli Village, Marathahalli, Bengaluru, Karnataka 560037, India
 Email: bhdental23@gmail.com
-Phone: 9341131921
+Phone: +91 93411 31921
 
 
 

@@ -1,27 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { apiClient } from '../../lib/apiClient';
-import { formatDate, formatTime } from '../../lib/formatters';
+import { formatDate, formatTime, getClinicTodayDateStr } from '../../lib/formatters';
 import { 
   Calendar, Clock, User, CheckCircle2, 
   ChevronRight, Loader2, AlertCircle, 
-  Users, ArrowRight, TrendingUp, Sun, FileText, RefreshCw, AlertTriangle,
-  BarChart3, ChevronDown, MoreHorizontal
+  Users, ArrowRight, TrendingUp, TrendingDown, Minus, Sun, FileText, RefreshCw, AlertTriangle,
+  BarChart3, ChevronDown, Activity
 } from 'lucide-react';
-
-interface DashboardSummary {
-  todayAppointments: number;
-  requestedAppointments: number;
-  confirmedToday: number;
-  newLeads: number;
-  openFollowUps: number;
-  inProgressFollowUps: number;
-  urgentVisits: number;
-  totalAppointments?: number;
-  totalConfirmed?: number;
-  totalCompleted?: number;
-}
+import { useAuth } from '../../context/AuthContext';
+import { SystemHealthModal } from '../../components/modals/SystemHealthModal';
 
 interface DashboardPatient {
   id: string;
@@ -56,6 +45,59 @@ interface DashboardLead {
   createdAt: string;
 }
 
+interface DashboardTrend {
+  current: number;
+  previous: number;
+  percentage: number | null;
+  direction: 'up' | 'down' | 'neutral';
+  formatted: string;
+}
+
+interface DashboardWeeklyDay {
+  day: string;
+  dateStr: string;
+  count: number;
+  isToday: boolean;
+}
+
+interface DashboardWeeklyChart {
+  timeframe: string;
+  startDateStr: string;
+  endDateStr: string;
+  days: DashboardWeeklyDay[];
+  totalAppointments: number;
+  maxCount: number;
+}
+
+interface DashboardSummary {
+  todayAppointments: number;
+  requestedAppointments: number;
+  confirmedToday: number;
+  newLeads: number;
+  openFollowUps: number;
+  inProgressFollowUps: number;
+  completedFollowUps?: number;
+  urgentVisits: number;
+  completedToday?: number;
+  thisWeekAppointments?: number;
+  thisWeekConfirmed?: number;
+  thisWeekCompleted?: number;
+  thisWeekRequested?: number;
+  totalAppointments?: number;
+  totalConfirmed?: number;
+  totalCompleted?: number;
+  totalCancelled?: number;
+  totalNoShow?: number;
+  cancelledToday?: number;
+  noShowToday?: number;
+  thisWeekCancelled?: number;
+  thisWeekNoShow?: number;
+  todayAppointmentsTrend?: DashboardTrend | null;
+  confirmedTodayTrend?: DashboardTrend | null;
+  requestedAppointmentsTrend?: DashboardTrend | null;
+  newLeadsTrend?: DashboardTrend | null;
+}
+
 interface DashboardResponse {
   summary: DashboardSummary;
   todayAppointments: DashboardAppointment[];
@@ -63,6 +105,7 @@ interface DashboardResponse {
   upcomingAppointments: DashboardAppointment[];
   recentAppointments?: DashboardAppointment[];
   recentLeads: DashboardLead[];
+  weeklyChart?: DashboardWeeklyChart;
   effectiveDate: string;
   effectiveDateStr: string;
 }
@@ -95,13 +138,25 @@ const WaveDecoration = ({ color, id }: { color: string; id: string }) => (
 
 export const Dashboard = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [isHealthModalOpen, setIsHealthModalOpen] = useState(false);
+  const isDoctor = user?.role === 'DOCTOR';
 
   // Timeframe state for Appointment Analytics circle graph (default to All so full clinic overview displays)
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState<'All' | 'This Week' | 'Today'>('All');
   const [isTimeframeOpen, setIsTimeframeOpen] = useState(false);
+
+  // Weekly Appointments timeframe state and data
+  const [weeklyTimeframe, setWeeklyTimeframe] = useState<'this_week' | 'last_week' | 'next_week'>('this_week');
+  const [isWeeklyDropdownOpen, setIsWeeklyDropdownOpen] = useState(false);
+  const [weeklyChartData, setWeeklyChartData] = useState<DashboardWeeklyChart | null>(null);
+  const [isWeeklyLoading, setIsWeeklyLoading] = useState(false);
+  const weeklyRequestIdRef = useRef<number>(0);
 
   // GSAP Animation Refs
   const analyticsDonutRef = useRef<HTMLDivElement | null>(null);
@@ -110,39 +165,105 @@ export const Dashboard = () => {
   const followUpsCounterRef = useRef<HTMLSpanElement | null>(null);
   const weeklyChartRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    let isFetching = false;
+  const weeklyTimeframeRef = useRef(weeklyTimeframe);
+  weeklyTimeframeRef.current = weeklyTimeframe;
 
-    const fetchDashboard = async (showLoading = true) => {
-      if (isFetching) return;
-      isFetching = true;
-      if (showLoading) setIsLoading(true);
-      setError(null);
-      try {
-        const response = await apiClient<DashboardResponse>('/api/v1/dashboard');
-        if (isMounted) setData(response);
-      } catch (err: any) {
-        if (isMounted) setError(err.message || 'Failed to load dashboard data');
-      } finally {
-        isFetching = false;
-        if (isMounted && showLoading) {
-          setIsLoading(false);
+  const dashboardRequestIdRef = useRef<number>(0);
+  const isFetchingRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+
+  const fetchDashboardData = useCallback(async (isUserAction = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+
+    const currentReqId = ++dashboardRequestIdRef.current;
+
+    if (isUserAction) {
+      setIsRefreshing(true);
+      setRefreshError(null);
+    }
+
+    try {
+      const response = await apiClient<DashboardResponse>('/api/v1/dashboard');
+      if (isMountedRef.current && currentReqId === dashboardRequestIdRef.current) {
+        setData(response);
+        setError(null);
+        setRefreshError(null);
+        if (response?.weeklyChart && weeklyTimeframeRef.current === 'this_week') {
+          setWeeklyChartData(response.weeklyChart);
+        } else if (weeklyTimeframeRef.current !== 'this_week') {
+          try {
+            const chartRes = await apiClient<DashboardWeeklyChart>(`/api/v1/dashboard/weekly?timeframe=${weeklyTimeframeRef.current}`);
+            if (isMountedRef.current && currentReqId === dashboardRequestIdRef.current) {
+              setWeeklyChartData(chartRes);
+            }
+          } catch (chartErr) {
+            console.warn('Failed to refresh non-current weekly chart:', chartErr);
+          }
         }
       }
-    };
+    } catch (err: any) {
+      if (isMountedRef.current && currentReqId === dashboardRequestIdRef.current) {
+        const message = err?.message || 'Failed to load dashboard data';
+        if (isUserAction) {
+          setRefreshError(message);
+        } else {
+          setData((prev) => {
+            if (!prev) setError(message);
+            return prev;
+          });
+        }
+      }
+    } finally {
+      isFetchingRef.current = false;
+      if (isMountedRef.current && currentReqId === dashboardRequestIdRef.current) {
+        setIsLoading(false);
+        if (isUserAction) {
+          setIsRefreshing(false);
+        }
+      }
+    }
+  }, []);
 
-    fetchDashboard(true);
+  const handleTodayClick = () => {
+    if (isRefreshing || isFetchingRef.current) return;
+    setAnalyticsTimeframe('Today');
+    setIsTimeframeOpen(false);
+    fetchDashboardData(true);
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    fetchDashboardData(false);
 
     const intervalId = setInterval(() => {
-      fetchDashboard(false);
+      fetchDashboardData(false);
     }, 30000);
 
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
       clearInterval(intervalId);
     };
-  }, []);
+  }, [fetchDashboardData]);
+
+  const handleWeeklyTimeframeChange = async (tf: 'this_week' | 'last_week' | 'next_week') => {
+    setWeeklyTimeframe(tf);
+    setIsWeeklyDropdownOpen(false);
+    const reqId = ++weeklyRequestIdRef.current;
+    setIsWeeklyLoading(true);
+    try {
+      const chartRes = await apiClient<DashboardWeeklyChart>(`/api/v1/dashboard/weekly?timeframe=${tf}`);
+      if (reqId === weeklyRequestIdRef.current) {
+        setWeeklyChartData(chartRes);
+      }
+    } catch (err: any) {
+      console.error('Failed to load weekly chart:', err);
+    } finally {
+      if (reqId === weeklyRequestIdRef.current) {
+        setIsWeeklyLoading(false);
+      }
+    }
+  };
 
   // If today has appointments scheduled, set default view to Today, otherwise All
   useEffect(() => {
@@ -151,13 +272,14 @@ export const Dashboard = () => {
     }
   }, [data?.summary?.todayAppointments]);
 
-  const formattedCurrentDate = data?.effectiveDateStr ? new Intl.DateTimeFormat('en-US', { 
+  const effectiveDate = data?.effectiveDateStr || getClinicTodayDateStr();
+  const formattedCurrentDate = effectiveDate ? new Intl.DateTimeFormat('en-US', { 
     weekday: 'short', 
     month: 'short', 
     day: 'numeric', 
     year: 'numeric',
     timeZone: 'UTC'
-  }).format(new Date(`${data.effectiveDateStr}T00:00:00Z`)) : '';
+  }).format(new Date(`${effectiveDate}T00:00:00Z`)) : '';
 
   const getStatusBadge = (status: string) => {
     if (status === 'CONFIRMED') {
@@ -197,6 +319,11 @@ export const Dashboard = () => {
   const inProgressFollowUps = data?.summary?.inProgressFollowUps ?? 0;
   const urgentVisits = data?.summary?.urgentVisits ?? 0;
 
+  const getEffectiveDateStr = () => {
+    if (data?.effectiveDateStr) return data.effectiveDateStr;
+    return getClinicTodayDateStr();
+  };
+
   // Multi-timeframe appointment analytics calculations
   const getAnalytics = () => {
     if (!data) {
@@ -218,54 +345,42 @@ export const Dashboard = () => {
     let completed = 0;
     let confirmed = 0;
     let pending = 0;
+    let cancelled = 0;
+    let noShow = 0;
     let other = 0;
-
-    const allApts = [
-      ...(data.todayAppointments || []),
-      ...(data.upcomingAppointments || []),
-      ...(data.requestedAppointments || []),
-      ...(data.recentAppointments || [])
-    ].filter(Boolean);
-    const uniqueMap = new Map<string, DashboardAppointment>();
-    allApts.forEach(a => {
-      if (a && a.id) uniqueMap.set(a.id, a);
-    });
-    const uniqueApts = Array.from(uniqueMap.values());
 
     if (analyticsTimeframe === 'Today') {
       const todayList = data.todayAppointments || [];
-      completed = todayList.filter(a => a.status === 'COMPLETED').length;
+      completed = data.summary.completedToday ?? todayList.filter(a => a.status === 'COMPLETED').length;
       confirmed = data.summary.confirmedToday ?? todayList.filter(a => a.status === 'CONFIRMED').length;
       pending = todayList.filter(a => a.status === 'REQUESTED').length;
+      cancelled = data.summary.cancelledToday ?? todayList.filter(a => a.status === 'CANCELLED').length;
+      noShow = data.summary.noShowToday ?? todayList.filter(a => a.status === 'NO_SHOW').length;
       const recordedToday = data.summary.todayAppointments ?? todayList.length;
-      other = Math.max(0, recordedToday - (completed + confirmed + pending));
+      const knownUnrealized = cancelled + noShow;
+      const unhandled = Math.max(0, recordedToday - (completed + confirmed + pending + knownUnrealized));
+      other = knownUnrealized + unhandled;
     } else if (analyticsTimeframe === 'This Week') {
-      const baseDate = data.effectiveDateStr ? new Date(`${data.effectiveDateStr}T00:00:00Z`) : new Date();
-      const dayOfWeek = baseDate.getUTCDay(); // 0: Sun, 1: Mon, ...
-      const distanceToMonday = (dayOfWeek + 6) % 7;
-      const monday = new Date(baseDate);
-      monday.setUTCDate(baseDate.getUTCDate() - distanceToMonday);
-      const sunday = new Date(monday);
-      sunday.setUTCDate(monday.getUTCDate() + 6);
-      const mondayStr = monday.toISOString().split('T')[0];
-      const sundayStr = sunday.toISOString().split('T')[0];
-
-      const thisWeekApts = uniqueApts.filter(a => {
-        if (!a || !a.startsAt) return false;
-        const dStr = a.startsAt.split('T')[0];
-        return dStr >= mondayStr && dStr <= sundayStr;
-      });
-
-      completed = thisWeekApts.filter(a => a.status === 'COMPLETED').length;
-      confirmed = thisWeekApts.filter(a => a.status === 'CONFIRMED').length;
-      pending = thisWeekApts.filter(a => a.status === 'REQUESTED').length;
-      other = thisWeekApts.filter(a => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length;
+      completed = data.summary.thisWeekCompleted ?? 0;
+      confirmed = data.summary.thisWeekConfirmed ?? 0;
+      pending = data.summary.thisWeekRequested ?? 0;
+      cancelled = data.summary.thisWeekCancelled ?? 0;
+      noShow = data.summary.thisWeekNoShow ?? 0;
+      const recordedWeek = data.summary.thisWeekAppointments ?? 0;
+      const knownUnrealized = cancelled + noShow;
+      const unhandled = Math.max(0, recordedWeek - (completed + confirmed + pending + knownUnrealized));
+      other = knownUnrealized + unhandled;
     } else {
       // All Clinic Appointments (Pipeline)
-      completed = data.summary.totalCompleted ?? uniqueApts.filter(a => a.status === 'COMPLETED').length;
-      confirmed = data.summary.totalConfirmed ?? uniqueApts.filter(a => a.status === 'CONFIRMED').length;
-      pending = data.summary.requestedAppointments ?? uniqueApts.filter(a => a.status === 'REQUESTED').length;
-      other = uniqueApts.filter(a => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length;
+      completed = data.summary.totalCompleted ?? 0;
+      confirmed = data.summary.totalConfirmed ?? 0;
+      pending = data.summary.requestedAppointments ?? 0;
+      cancelled = data.summary.totalCancelled ?? 0;
+      noShow = data.summary.totalNoShow ?? 0;
+      const recordedTotal = data.summary.totalAppointments ?? 0;
+      const knownUnrealized = cancelled + noShow;
+      const unhandled = Math.max(0, recordedTotal - (completed + confirmed + pending + knownUnrealized));
+      other = knownUnrealized + unhandled;
     }
 
     const total = completed + confirmed + pending + other;
@@ -276,6 +391,8 @@ export const Dashboard = () => {
         completed: 0,
         confirmed: 0,
         pending: 0,
+        cancelled: 0,
+        noShow: 0,
         other: 0,
         completedPct: 0,
         confirmedPct: 0,
@@ -299,6 +416,8 @@ export const Dashboard = () => {
       completed,
       confirmed,
       pending,
+      cancelled,
+      noShow,
       other,
       completedPct,
       confirmedPct,
@@ -322,14 +441,53 @@ export const Dashboard = () => {
   const pendingOffset = -(completedStroke + confirmedStroke);
   const otherOffset = -(completedStroke + confirmedStroke + pendingStroke);
 
-  // Follow-ups completion metric: Real percentage based on in-progress / resolved vs total
-  const totalFollowUps = openFollowUps + inProgressFollowUps + urgentVisits;
+  // Follow-ups completion metric: Real percentage based on completed vs total eligible
+  const completedFollowUps = data?.summary?.completedFollowUps ?? 0;
+  const totalFollowUps = openFollowUps + inProgressFollowUps + completedFollowUps;
   const followUpsCompletedPct = totalFollowUps > 0 
-    ? Math.round((inProgressFollowUps / totalFollowUps) * 100) 
+    ? Math.round((completedFollowUps / totalFollowUps) * 100) 
     : 0;
-  const followUpsLabel = 'Follow-ups completed';
+  const followUpsLabel = totalFollowUps > 0 ? 'Follow-ups completed' : 'No follow-ups';
   const gaugeCircumference = 276.46;
   const gaugeStroke = (followUpsCompletedPct / 100) * gaugeCircumference;
+
+  const renderTrendBadge = (trend?: DashboardTrend | null, defaultColorClass: string = 'text-emerald-600') => {
+    if (!trend) {
+      return (
+        <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
+          <span className="inline-flex items-center gap-0.5 text-slate-400 font-extrabold">
+            <Minus size={11} /> —
+          </span>
+          <span className="hidden sm:inline">vs. yesterday</span>
+        </div>
+      );
+    }
+
+    if (trend.percentage === null || trend.percentage === undefined) {
+      return (
+        <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
+          <span className="inline-flex items-center gap-0.5 text-slate-500 font-extrabold">
+            <Minus size={11} /> —
+          </span>
+          <span className="hidden sm:inline">no prior data</span>
+        </div>
+      );
+    }
+
+    const isUp = trend.direction === 'up';
+    const isDown = trend.direction === 'down';
+    const Icon = isUp ? TrendingUp : isDown ? TrendingDown : Minus;
+    const textColor = isUp ? defaultColorClass : isDown ? 'text-rose-600' : 'text-slate-500';
+
+    return (
+      <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
+        <span className={`inline-flex items-center gap-0.5 ${textColor} font-extrabold`}>
+          <Icon size={11} /> {trend.formatted}
+        </span>
+        <span className="hidden sm:inline">vs. yesterday</span>
+      </div>
+    );
+  };
 
   // GSAP Smooth Appearing Animations on Circle Graphs & Weekly Chart
   useEffect(() => {
@@ -444,60 +602,56 @@ export const Dashboard = () => {
     }
   }, [data, analyticsTimeframe]);
 
-  // Real Weekly Appointments (Mon - Sun) derived from appointments
+  // Weekly Appointments (Mon - Sun) derived from complete SQL date-range aggregation
   const getWeeklyData = () => {
-    if (!data) {
+    const chart = weeklyChartData || data?.weeklyChart;
+    if (chart && chart.days && chart.days.length > 0) {
+      const maxCount = Math.max(5, chart.maxCount);
       return {
-        maxCount: 5,
-        days: []
+        timeframe: chart.timeframe,
+        startDateStr: chart.startDateStr,
+        endDateStr: chart.endDateStr,
+        maxCount,
+        days: chart.days.map(d => ({
+          ...d,
+          pct: `${Math.max(d.count > 0 ? 18 : 6, Math.min(100, Math.round((d.count / maxCount) * 100)))}%`
+        }))
       };
     }
 
-    const baseDate = data.effectiveDateStr ? new Date(`${data.effectiveDateStr}T00:00:00Z`) : new Date();
-    const dayOfWeek = baseDate.getUTCDay(); // 0: Sun, 1: Mon, ...
+    // Fallback for initial render
+    const baseDate = data?.effectiveDateStr ? new Date(`${data.effectiveDateStr}T00:00:00Z`) : new Date();
+    const dayOfWeek = baseDate.getUTCDay();
     const distanceToMonday = (dayOfWeek + 6) % 7;
     const monday = new Date(baseDate);
     monday.setUTCDate(baseDate.getUTCDate() - distanceToMonday);
 
     const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const allAppointments = [
-      ...(data.todayAppointments || []),
-      ...(data.upcomingAppointments || []),
-      ...(data.requestedAppointments || []),
-      ...(data.recentAppointments || [])
-    ].filter(Boolean);
-    const uniqueMap = new Map<string, DashboardAppointment>();
-    allAppointments.forEach(apt => {
-      if (apt && apt.id) uniqueMap.set(apt.id, apt);
-    });
-    const uniqueApts = Array.from(uniqueMap.values());
-
     const days = dayLabels.map((dayName, idx) => {
       const targetDay = new Date(monday);
       targetDay.setUTCDate(monday.getUTCDate() + idx);
       const dateStr = targetDay.toISOString().split('T')[0];
-      const count = uniqueApts.filter(apt => apt && apt.startsAt && apt.startsAt.startsWith(dateStr)).length;
       return {
         day: dayName,
         dateStr,
-        count,
-        isToday: dateStr === data.effectiveDateStr
+        count: 0,
+        isToday: dateStr === data?.effectiveDateStr,
+        pct: '6%'
       };
     });
 
-    const maxCount = Math.max(5, ...days.map(d => d.count));
     return {
-      maxCount,
-      days: days.map(d => ({
-        ...d,
-        pct: `${Math.max(d.count > 0 ? 18 : 6, Math.min(100, Math.round((d.count / maxCount) * 100)))}%`
-      }))
+      timeframe: 'this_week',
+      startDateStr: '',
+      endDateStr: '',
+      maxCount: 5,
+      days
     };
   };
 
   const weeklyData = getWeeklyData();
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return (
       <div className="flex flex-col justify-center items-center h-80 gap-3">
         <div className="w-16 h-16 rounded-3xl bg-[#FAF7F2] shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] border border-white/80 flex items-center justify-center">
@@ -508,13 +662,35 @@ export const Dashboard = () => {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
-      <div className="bg-[#FAF7F2] shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] border border-rose-300 rounded-3xl p-6 flex items-start text-rose-700">
-        <AlertCircle className="h-6 w-6 text-rose-500 mt-0.5 mr-3 shrink-0 anim-neu-pulse" />
-        <div>
-          <h3 className="text-sm font-bold text-rose-900">Error loading dashboard</h3>
-          <p className="mt-1 text-xs text-rose-700">{error}</p>
+      <div className="bg-[#FAF7F2] shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] border border-rose-300 rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-rose-700">
+        <div className="flex items-start">
+          <AlertCircle className="h-6 w-6 text-rose-500 mt-0.5 mr-3 shrink-0 anim-neu-pulse" />
+          <div>
+            <h3 className="text-sm font-bold text-rose-900">Error loading dashboard</h3>
+            <p className="mt-1 text-xs text-rose-700 leading-relaxed">
+              {error === 'Network error or server unreachable' 
+                ? 'Your session may have expired or backend authentication needs refreshing.'
+                : error}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => fetchDashboardData(true)}
+            className="px-4 py-2 bg-white border border-[#E2DACB] rounded-xl text-xs font-bold text-slate-800 hover:bg-stone-50 shadow-xs cursor-pointer transition-all"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/?login=true&redirect=/staff/dashboard', { replace: true })}
+            className="px-4 py-2 bg-[#DCA51B] hover:bg-[#C99516] rounded-xl text-xs font-bold text-slate-950 shadow-xs cursor-pointer transition-all"
+          >
+            Sign In Again
+          </button>
         </div>
       </div>
     );
@@ -535,23 +711,62 @@ export const Dashboard = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 self-start sm:self-auto">
+          {/* System Health Telemetry Button for Doctors */}
+          {isDoctor && (
+            <button
+              type="button"
+              onClick={() => setIsHealthModalOpen(true)}
+              aria-label="Open System Health & Telemetry Modal"
+              className="group inline-flex items-center gap-1.5 sm:gap-2 bg-[#FAF7F2] text-slate-800 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold border border-white/85 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] hover:shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] active:translate-y-0 transition-all cursor-pointer whitespace-nowrap"
+            >
+              <Activity size={13} className="text-[#DC95FF] group-hover:scale-110 transition-transform shrink-0" />
+              <span>System Health</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse ml-0.5 shrink-0" />
+            </button>
+          )}
+
           {/* Recessed Inset Date Pill */}
-          <div className="inline-flex items-center gap-2 bg-[#FAF7F2] px-4 py-2 rounded-2xl shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF] border border-white/70 text-xs font-bold text-slate-700">
-            <Calendar size={14} className="text-[#DC95FF] anim-neu-pulse" />
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 bg-[#FAF7F2] px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF] border border-white/70 text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap">
+            <Calendar size={13} className="text-[#DC95FF] anim-neu-pulse shrink-0" />
             <span>{formattedCurrentDate}</span>
           </div>
 
           {/* Extruded Neumorphic Today Button */}
           <button 
-            onClick={() => window.location.reload()} 
-            className="group inline-flex items-center gap-2 bg-[#FAF7F2] text-slate-800 px-4 py-2 rounded-2xl text-xs font-bold border border-white/85 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] hover:shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] active:translate-y-0 transition-all cursor-pointer"
+            type="button"
+            onClick={handleTodayClick}
+            disabled={isRefreshing}
+            aria-label="Refresh today dashboard"
+            className="group inline-flex items-center gap-1.5 sm:gap-2 bg-[#FAF7F2] text-slate-800 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs font-bold border border-white/85 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] hover:shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] active:translate-y-0 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            <Sun size={14} className="text-[#DC95FF] transition-transform duration-500 group-hover:rotate-90 group-hover:scale-110" />
+            {isRefreshing ? (
+              <Loader2 size={13} className="text-[#DC95FF] animate-spin shrink-0" />
+            ) : (
+              <Sun size={13} className="text-[#DC95FF] transition-transform duration-500 group-hover:rotate-90 group-hover:scale-110 shrink-0" />
+            )}
             <span>Today</span>
           </button>
         </div>
       </div>
+
+      {/* Refresh Error Banner */}
+      {refreshError && (
+        <div role="alert" className="bg-[#FAF7F2] shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] border border-rose-300 rounded-2xl p-4 flex items-center justify-between text-rose-700 text-xs font-medium">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-5 w-5 text-rose-500 shrink-0" />
+            <span>Failed to refresh dashboard: {refreshError}</span>
+          </div>
+          <button 
+            type="button" 
+            onClick={() => setRefreshError(null)}
+            className="text-slate-400 hover:text-slate-600 font-bold ml-3 text-sm px-2 py-0.5 rounded-lg hover:bg-slate-200/50"
+            aria-label="Dismiss refresh error"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Top Section: Appointment Analytics (Left) & 2x2 Stat Cards Grid (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
@@ -576,6 +791,7 @@ export const Dashboard = () => {
               <div className="relative">
                 <button
                   type="button"
+                  aria-label="Appointment analytics timeframe"
                   onClick={() => setIsTimeframeOpen(!isTimeframeOpen)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] hover:shadow-[2px_2px_6px_#E5DFD3,-2px_-2px_6px_#FFFFFF] border border-white/70 text-xs font-bold text-slate-700 cursor-pointer hover:text-slate-900 transition-all"
                 >
@@ -615,8 +831,8 @@ export const Dashboard = () => {
                   <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
                     <defs>
                       <linearGradient id="grad-completed" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#F472B6" />
-                        <stop offset="100%" stopColor="#EC4899" />
+                        <stop offset="0%" stopColor="#38BDF8" />
+                        <stop offset="100%" stopColor="#0284C7" />
                       </linearGradient>
                       <linearGradient id="grad-confirmed" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stopColor="#34D399" />
@@ -695,7 +911,7 @@ export const Dashboard = () => {
                           />
                         )}
 
-                        {/* Segment 4: Other / No Show */}
+                        {/* Segment 4: Cancelled / No Show */}
                         {otherStroke > 0 && (
                           <circle
                             cx="80"
@@ -746,7 +962,7 @@ export const Dashboard = () => {
               <div className="sm:col-span-6 space-y-2">
                 <div className="flex items-center justify-between text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl hover:bg-white/80 transition-colors">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-3 h-3 rounded-full bg-pink-500 shadow-[1px_1px_3px_#E5DFD3]" />
+                    <span className="w-3 h-3 rounded-full bg-sky-500 shadow-[1px_1px_3px_#E5DFD3]" />
                     <span className="text-slate-700">Completed</span>
                   </div>
                   <span className="text-slate-900 font-black">
@@ -777,10 +993,13 @@ export const Dashboard = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl hover:bg-white/80 transition-colors">
+                <div 
+                  className="flex items-center justify-between text-xs sm:text-sm font-bold px-2.5 py-1.5 rounded-xl hover:bg-white/80 transition-colors"
+                  title={analytics.cancelled !== undefined && analytics.noShow !== undefined ? `Cancelled: ${analytics.cancelled}, No Show: ${analytics.noShow}` : undefined}
+                >
                   <div className="flex items-center gap-2.5">
                     <span className="w-3 h-3 rounded-full bg-[#DC95FF] shadow-[1px_1px_3px_#E5DFD3]" />
-                    <span className="text-slate-700">No Show</span>
+                    <span className="text-slate-700">Cancelled / No Show</span>
                   </div>
                   <span className="text-slate-900 font-black">
                     {analytics.otherPct}%{' '}
@@ -796,20 +1015,20 @@ export const Dashboard = () => {
             {/* Mini Pill 1: Total Appt */}
             <div 
               onClick={() => {
-                const todayStr = data?.effectiveDateStr || '';
-                if (todayStr) navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
+                const todayStr = getEffectiveDateStr();
+                navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
               }}
-              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex items-center gap-2 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
+              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
               title="View today's appointments"
             >
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#FAF7F2] shadow-[2px_2px_4px_#E5DFD3,-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-pink-500 shrink-0 transition-transform duration-300 group-hover:scale-110">
-                <Calendar size={15} />
+                <Calendar size={14} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 w-full sm:flex-1">
                 <div className="text-sm sm:text-base font-black text-slate-800 leading-tight">
                   {analytics.total}
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 truncate mt-0.5">
+                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 leading-tight mt-0.5 whitespace-nowrap">
                   Total Appt
                 </div>
               </div>
@@ -818,20 +1037,20 @@ export const Dashboard = () => {
             {/* Mini Pill 2: Confirmed */}
             <div 
               onClick={() => {
-                const todayStr = data?.effectiveDateStr || '';
-                if (todayStr) navigate(`/staff/appointments?status=CONFIRMED&startDate=${todayStr}&endDate=${todayStr}`);
+                const todayStr = getEffectiveDateStr();
+                navigate(`/staff/appointments?status=CONFIRMED&startDate=${todayStr}&endDate=${todayStr}`);
               }}
-              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex items-center gap-2 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
+              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
               title="View confirmed appointments"
             >
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#FAF7F2] shadow-[2px_2px_4px_#E5DFD3,-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-emerald-500 shrink-0 transition-transform duration-300 group-hover:scale-110">
-                <CheckCircle2 size={15} />
+                <CheckCircle2 size={14} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 w-full sm:flex-1">
                 <div className="text-sm sm:text-base font-black text-slate-800 leading-tight">
                   {analytics.confirmed}
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 truncate mt-0.5">
+                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 leading-tight mt-0.5 whitespace-nowrap">
                   Confirmed
                 </div>
               </div>
@@ -840,17 +1059,17 @@ export const Dashboard = () => {
             {/* Mini Pill 3: New Leads */}
             <div 
               onClick={() => navigate('/staff/leads')}
-              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex items-center gap-2 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
+              className="bg-[#FAF7F2] p-2 sm:p-2.5 rounded-2xl shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] hover:shadow-[3px_3px_8px_#E5DFD3,-3px_-3px_8px_#FFFFFF] hover:-translate-y-0.5 active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 flex flex-col sm:flex-row items-center text-center sm:text-left gap-1.5 sm:gap-2.5 transition-all duration-300 cursor-pointer group"
               title="View new patient leads"
             >
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#FAF7F2] shadow-[2px_2px_4px_#E5DFD3,-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-[#DC95FF] shrink-0 transition-transform duration-300 group-hover:scale-110">
-                <Users size={15} />
+                <Users size={14} />
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 w-full sm:flex-1">
                 <div className="text-sm sm:text-base font-black text-slate-800 leading-tight">
                   {newLeadsCount}
                 </div>
-                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 truncate mt-0.5">
+                <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 leading-tight mt-0.5 whitespace-nowrap">
                   New Leads
                 </div>
               </div>
@@ -863,24 +1082,16 @@ export const Dashboard = () => {
           {/* Card 1: Today's Appointments */}
           <div 
             onClick={() => {
-              const todayStr = data?.effectiveDateStr || '';
-              if (todayStr) navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
+              const todayStr = getEffectiveDateStr();
+              navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
             }}
-            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative overflow-hidden flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
+            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
           >
             <div className="flex items-center justify-between z-10">
               <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] sm:shadow-[inset_3px_3px_6px_#E5DFD3,inset_-3px_-3px_6px_#FFFFFF] border border-white/70 flex items-center justify-center text-pink-500 transition-transform duration-300 group-hover:scale-110">
                 <Calendar size={17} className="anim-neu-pulse sm:hidden" />
                 <Calendar size={20} className="anim-neu-pulse hidden sm:block" />
               </div>
-              <button 
-                onClick={(e) => e.stopPropagation()} 
-                className="text-slate-400 hover:text-slate-600 transition-colors p-1"
-                title="Options"
-              >
-                <MoreHorizontal size={16} className="sm:hidden" />
-                <MoreHorizontal size={18} className="hidden sm:block" />
-              </button>
             </div>
 
             <div className="mt-1.5 sm:mt-2 z-10">
@@ -888,15 +1099,12 @@ export const Dashboard = () => {
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-800 tracking-tight mt-0.5 group-hover:text-pink-600 transition-colors">
                 {totalToday}
               </h2>
-              <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
-                <span className="inline-flex items-center gap-0.5 text-emerald-600 font-extrabold">
-                  <TrendingUp size={11} /> +12%
-                </span>
-                <span className="hidden sm:inline">vs. yesterday</span>
-              </div>
+              {renderTrendBadge(data?.summary?.todayAppointmentsTrend, 'text-emerald-600')}
             </div>
 
-            <WaveDecoration color="#F472B6" id="pink-wave" />
+            <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
+              <WaveDecoration color="#F472B6" id="pink-wave" />
+            </div>
 
             <button className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#FAF7F2] shadow-[2px_2px_5px_#E5DFD3,-2px_-2px_5px_#FFFFFF] sm:shadow-[3px_3px_6px_#E5DFD3,-3px_-3px_6px_#FFFFFF] group-hover:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-pink-500 transition-all duration-300 z-10">
               <ArrowRight size={13} className="sm:hidden transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -907,24 +1115,16 @@ export const Dashboard = () => {
           {/* Card 2: Confirmed Today */}
           <div 
             onClick={() => {
-              const todayStr = data?.effectiveDateStr || '';
-              if (todayStr) navigate(`/staff/appointments?status=CONFIRMED&startDate=${todayStr}&endDate=${todayStr}`);
+              const todayStr = getEffectiveDateStr();
+              navigate(`/staff/appointments?status=CONFIRMED&startDate=${todayStr}&endDate=${todayStr}`);
             }}
-            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative overflow-hidden flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
+            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
           >
             <div className="flex items-center justify-between z-10">
               <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] sm:shadow-[inset_3px_3px_6px_#E5DFD3,inset_-3px_-3px_6px_#FFFFFF] border border-white/70 flex items-center justify-center text-emerald-500 transition-transform duration-300 group-hover:scale-110">
                 <CheckCircle2 size={17} className="anim-neu-pulse sm:hidden" />
                 <CheckCircle2 size={20} className="anim-neu-pulse hidden sm:block" />
               </div>
-              <button 
-                onClick={(e) => e.stopPropagation()} 
-                className="text-slate-400 hover:text-slate-600 transition-colors p-1"
-                title="Options"
-              >
-                <MoreHorizontal size={16} className="sm:hidden" />
-                <MoreHorizontal size={18} className="hidden sm:block" />
-              </button>
             </div>
 
             <div className="mt-1.5 sm:mt-2 z-10">
@@ -932,15 +1132,12 @@ export const Dashboard = () => {
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-800 tracking-tight mt-0.5 group-hover:text-emerald-600 transition-colors">
                 {confirmedToday}
               </h2>
-              <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
-                <span className="inline-flex items-center gap-0.5 text-emerald-600 font-extrabold">
-                  <TrendingUp size={11} /> +0%
-                </span>
-                <span className="hidden sm:inline">vs. yesterday</span>
-              </div>
+              {renderTrendBadge(data?.summary?.confirmedTodayTrend, 'text-emerald-600')}
             </div>
 
-            <WaveDecoration color="#10B981" id="emerald-wave" />
+            <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
+              <WaveDecoration color="#10B981" id="emerald-wave" />
+            </div>
 
             <button className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#FAF7F2] shadow-[2px_2px_5px_#E5DFD3,-2px_-2px_5px_#FFFFFF] sm:shadow-[3px_3px_6px_#E5DFD3,-3px_-3px_6px_#FFFFFF] group-hover:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-emerald-500 transition-all duration-300 z-10">
               <ArrowRight size={13} className="sm:hidden transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -951,21 +1148,13 @@ export const Dashboard = () => {
           {/* Card 3: Pending Requests */}
           <div 
             onClick={() => navigate('/staff/appointments?status=REQUESTED')}
-            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative overflow-hidden flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
+            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
           >
             <div className="flex items-center justify-between z-10">
               <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] sm:shadow-[inset_3px_3px_6px_#E5DFD3,inset_-3px_-3px_6px_#FFFFFF] border border-white/70 flex items-center justify-center text-amber-500 transition-transform duration-300 group-hover:scale-110">
                 <Clock size={17} className="anim-neu-float sm:hidden" />
                 <Clock size={20} className="anim-neu-float hidden sm:block" />
               </div>
-              <button 
-                onClick={(e) => e.stopPropagation()} 
-                className="text-slate-400 hover:text-slate-600 transition-colors p-1"
-                title="Options"
-              >
-                <MoreHorizontal size={16} className="sm:hidden" />
-                <MoreHorizontal size={18} className="hidden sm:block" />
-              </button>
             </div>
 
             <div className="mt-1.5 sm:mt-2 z-10">
@@ -973,15 +1162,12 @@ export const Dashboard = () => {
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-800 tracking-tight mt-0.5 group-hover:text-amber-600 transition-colors">
                 {requestedCount}
               </h2>
-              <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
-                <span className="inline-flex items-center gap-0.5 text-amber-600 font-extrabold">
-                  <TrendingUp size={11} /> +8%
-                </span>
-                <span className="hidden sm:inline">vs. yesterday</span>
-              </div>
+              {renderTrendBadge(data?.summary?.requestedAppointmentsTrend, 'text-amber-600')}
             </div>
 
-            <WaveDecoration color="#F59E0B" id="amber-wave" />
+            <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
+              <WaveDecoration color="#F59E0B" id="amber-wave" />
+            </div>
 
             <button className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#FAF7F2] shadow-[2px_2px_5px_#E5DFD3,-2px_-2px_5px_#FFFFFF] sm:shadow-[3px_3px_6px_#E5DFD3,-3px_-3px_6px_#FFFFFF] group-hover:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-amber-500 transition-all duration-300 z-10">
               <ArrowRight size={13} className="sm:hidden transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -989,24 +1175,16 @@ export const Dashboard = () => {
             </button>
           </div>
 
-          {/* Card 4: New Leads */}
+          {/* Card 4: New Leads (FIND-07: inert Options button removed; Leads workflow handled directly via card navigation) */}
           <div 
             onClick={() => navigate('/staff/leads')}
-            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative overflow-hidden flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
+            className="bg-[#FAF7F2] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-white/85 shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] sm:shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] hover:shadow-[12px_12px_24px_#DCD5C7,-12px_-12px_24px_#FFFFFF] hover:-translate-y-1.5 transition-all duration-300 relative flex flex-col justify-between group cursor-pointer min-h-[142px] sm:min-h-[175px]"
           >
             <div className="flex items-center justify-between z-10">
               <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] sm:shadow-[inset_3px_3px_6px_#E5DFD3,inset_-3px_-3px_6px_#FFFFFF] border border-white/70 flex items-center justify-center text-[#DC95FF] transition-transform duration-300 group-hover:scale-110">
                 <Users size={17} className="anim-neu-pulse sm:hidden" />
                 <Users size={20} className="anim-neu-pulse hidden sm:block" />
               </div>
-              <button 
-                onClick={(e) => e.stopPropagation()} 
-                className="text-slate-400 hover:text-slate-600 transition-colors p-1"
-                title="Options"
-              >
-                <MoreHorizontal size={16} className="sm:hidden" />
-                <MoreHorizontal size={18} className="hidden sm:block" />
-              </button>
             </div>
 
             <div className="mt-1.5 sm:mt-2 z-10">
@@ -1014,15 +1192,12 @@ export const Dashboard = () => {
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-800 tracking-tight mt-0.5 group-hover:text-[#7C3AED] transition-colors">
                 {newLeadsCount}
               </h2>
-              <div className="flex items-center gap-1 mt-0.5 sm:mt-1 text-[10px] sm:text-xs font-bold text-slate-500">
-                <span className="inline-flex items-center gap-0.5 text-[#7C3AED] font-extrabold">
-                  <TrendingUp size={11} /> +22%
-                </span>
-                <span className="hidden sm:inline">vs. yesterday</span>
-              </div>
+              {renderTrendBadge(data?.summary?.newLeadsTrend, 'text-[#7C3AED]')}
             </div>
 
-            <WaveDecoration color="#DC95FF" id="purple-wave" />
+            <div className="absolute inset-0 rounded-2xl sm:rounded-3xl overflow-hidden pointer-events-none">
+              <WaveDecoration color="#DC95FF" id="purple-wave" />
+            </div>
 
             <button className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#FAF7F2] shadow-[2px_2px_5px_#E5DFD3,-2px_-2px_5px_#FFFFFF] sm:shadow-[3px_3px_6px_#E5DFD3,-3px_-3px_6px_#FFFFFF] group-hover:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-[#DC95FF] transition-all duration-300 z-10">
               <ArrowRight size={13} className="sm:hidden transition-transform duration-300 group-hover:translate-x-0.5" />
@@ -1113,7 +1288,7 @@ export const Dashboard = () => {
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black bg-[#FAF7F2] text-rose-600 shadow-[1.5px_1.5px_3px_#E5DFD3,-1.5px_-1.5px_3px_#FFFFFF] border border-white/80 shrink-0">
-                  <TrendingUp size={10} /> 5%
+                  {totalFollowUps > 0 ? `${Math.round((openFollowUps / totalFollowUps) * 100)}%` : '0%'}
                 </span>
               </div>
 
@@ -1128,11 +1303,11 @@ export const Dashboard = () => {
                   </div>
                   <div className="flex items-baseline gap-1.5 min-w-0">
                     <span className="text-sm sm:text-base font-black text-slate-800 shrink-0">{inProgressFollowUps}</span>
-                    <span className="text-[11px] sm:text-xs font-bold text-slate-600 truncate">In-progress</span>
+                    <span className="text-[11px] sm:text-xs font-bold text-slate-600 truncate">In-Progress Follow-ups</span>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black bg-[#FAF7F2] text-sky-600 shadow-[1.5px_1.5px_3px_#E5DFD3,-1.5px_-1.5px_3px_#FFFFFF] border border-white/80 shrink-0">
-                  <TrendingUp size={10} /> 0%
+                  {totalFollowUps > 0 ? `${Math.round((inProgressFollowUps / totalFollowUps) * 100)}%` : '0%'}
                 </span>
               </div>
 
@@ -1168,14 +1343,49 @@ export const Dashboard = () => {
               </div>
               <div>
                 <h2 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">Weekly Appointments</h2>
-                <p className="text-[11px] sm:text-xs text-slate-500 font-medium">Total appointments for the last 7 days</p>
+                <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
+                  {weeklyData.startDateStr && weeklyData.endDateStr 
+                    ? `${weeklyData.startDateStr} to ${weeklyData.endDateStr}`
+                    : 'Total appointments for the selected week'}
+                </p>
               </div>
             </div>
 
             {/* Timeframe Dropdown */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/70 text-xs font-bold text-slate-700 cursor-pointer hover:text-slate-900 transition-colors">
-              <span>This Week</span>
-              <ChevronDown size={13} className="text-slate-500" />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsWeeklyDropdownOpen(!isWeeklyDropdownOpen)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] hover:shadow-[2px_2px_6px_#E5DFD3,-2px_-2px_6px_#FFFFFF] border border-white/70 text-xs font-bold text-slate-700 cursor-pointer hover:text-slate-900 transition-all"
+              >
+                <span>
+                  {weeklyTimeframe === 'this_week' ? 'This Week' : weeklyTimeframe === 'last_week' ? 'Last Week' : 'Next Week'}
+                </span>
+                <ChevronDown size={13} className={`text-slate-500 transition-transform duration-200 ${isWeeklyDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isWeeklyDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-32 bg-[#FAF7F2] rounded-2xl shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] border border-white/90 p-1.5 z-50 flex flex-col gap-1">
+                  {[
+                    { id: 'this_week', label: 'This Week' },
+                    { id: 'last_week', label: 'Last Week' },
+                    { id: 'next_week', label: 'Next Week' }
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleWeeklyTimeframeChange(item.id as 'this_week' | 'last_week' | 'next_week')}
+                      className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                        weeklyTimeframe === item.id 
+                          ? 'bg-[#FFF4BF] text-slate-900 shadow-[inset_1px_1px_2px_#E5DFD3]' 
+                          : 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1201,7 +1411,7 @@ export const Dashboard = () => {
                 <div className="absolute inset-x-0 bottom-8 border-b border-slate-300" />
 
                 {/* 7 Days Bar Pillars with Animated Tooltips & Lift */}
-                <div className="h-full flex items-end justify-between px-2 sm:px-5 relative z-10 overflow-visible pt-16">
+                <div className={`h-full flex items-end justify-between px-2 sm:px-5 relative z-10 overflow-visible pt-16 transition-opacity duration-300 ${isWeeklyLoading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
                   {weeklyData.days.map((item, idx) => (
                     <div key={idx} className="flex flex-col items-center group cursor-pointer h-full justify-end relative overflow-visible">
                       {/* Floating Tooltip with Crisp High-Contrast Pure White & Butter Cream Text */}
@@ -1209,7 +1419,7 @@ export const Dashboard = () => {
                         className="portal-chart-tooltip opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-300 transform -translate-y-2 group-hover:translate-y-0 absolute -top-14 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-xl shadow-[0_10px_25px_rgba(0,0,0,0.5)] border border-slate-700/80 whitespace-nowrap z-50 flex items-center gap-2"
                         style={{ backgroundColor: '#0F172A', color: '#FFFFFF' }}
                       >
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#DC95FF] shadow-[0_0_8px_#DC95FF] animate-pulse shrink-0" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399] animate-pulse shrink-0" />
                         <span 
                           className="tracking-wide font-black text-xs sm:text-sm flex items-center gap-1.5"
                           style={{ color: '#FFFFFF', WebkitTextFillColor: '#FFFFFF' }}
@@ -1235,10 +1445,10 @@ export const Dashboard = () => {
                       </div>
 
                       {/* Bar Pillar with tactile hover lift */}
-                      <div className="w-7 sm:w-10 h-40 bg-[#FAF7F2] rounded-full shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF] border border-white/70 p-1 flex items-end justify-center mb-2.5 relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF,0_6px_14px_rgba(220,149,255,0.25)]">
+                      <div className="w-7 sm:w-10 h-40 bg-[#FAF7F2] rounded-full shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF] border border-white/70 p-1 flex items-end justify-center mb-2.5 relative transition-all duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[inset_2.5px_2.5px_5px_#E5DFD3,inset_-2.5px_-2.5px_5px_#FFFFFF,0_6px_14px_rgba(52,211,153,0.3)]">
                         {/* Animated Gradient Bar */}
                         <div 
-                          className="weekly-bar-inner w-full rounded-full bg-gradient-to-t from-[#DC95FF] to-[#F472B6] shadow-[0_2px_8px_rgba(220,149,255,0.45)] group-hover:shadow-[0_4px_14px_rgba(220,149,255,0.7)] group-hover:brightness-110 transition-all duration-500"
+                          className="weekly-bar-inner w-full rounded-full bg-gradient-to-t from-[#10B981] to-[#34D399] shadow-[0_2px_8px_rgba(52,211,153,0.45)] group-hover:shadow-[0_4px_14px_rgba(52,211,153,0.7)] group-hover:brightness-110 transition-all duration-500"
                           style={{ height: item.pct }}
                         />
                       </div>
@@ -1276,8 +1486,8 @@ export const Dashboard = () => {
               </span>
               <button 
                 onClick={() => {
-                  const todayStr = data?.effectiveDateStr || '';
-                  if (todayStr) navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
+                  const todayStr = getEffectiveDateStr();
+                  navigate(`/staff/appointments?startDate=${todayStr}&endDate=${todayStr}`);
                 }}
                 className="w-8 h-8 rounded-full bg-[#FAF7F2] shadow-[3px_3px_6px_#E5DFD3,-3px_-3px_6px_#FFFFFF] active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/85 flex items-center justify-center text-slate-500 hover:text-[#DCA51B] transition-all cursor-pointer group"
                 title="View Appointments"
@@ -1426,8 +1636,8 @@ export const Dashboard = () => {
             </div>
             <button 
               onClick={() => {
-                const todayStr = data?.effectiveDateStr || '';
-                if (todayStr) navigate(`/staff/appointments?startDate=${todayStr}`);
+                const todayStr = getEffectiveDateStr();
+                navigate(`/staff/appointments?startDate=${todayStr}`);
               }}
               className="px-3.5 py-1.5 text-xs font-bold text-slate-700 bg-[#FAF7F2] shadow-[3px_3px_7px_#E5DFD3,-3px_-3px_7px_#FFFFFF] hover:shadow-[5px_5px_10px_#E5DFD3,-5px_-5px_10px_#FFFFFF] active:shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/80 rounded-2xl flex items-center gap-1.5 transition-all cursor-pointer group"
             >
@@ -1549,6 +1759,14 @@ export const Dashboard = () => {
           </div>
         </div>
       </div>
+
+      {/* System Health & Telemetry Modal */}
+      {isDoctor && (
+        <SystemHealthModal
+          isOpen={isHealthModalOpen}
+          onClose={() => setIsHealthModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

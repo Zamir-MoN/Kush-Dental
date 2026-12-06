@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import type { UIEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, SearchX, User, Loader2, Phone } from 'lucide-react';
+import { Search, SearchX, User, Loader2, Phone, UserPlus, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../../lib/apiClient';
+import { CreatePatientModal, type CreatedPatient } from '../../../components/modals/CreatePatientModal';
 
 interface PatientLookupResponse {
   id: string;
@@ -20,6 +21,9 @@ interface PatientSearchResponse {
 export const PatientList = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [patients, setPatients] = useState<PatientLookupResponse[]>([]);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createdBanner, setCreatedBanner] = useState<CreatedPatient | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   
   // Pagination states
   const [page, setPage] = useState(0);
@@ -61,9 +65,11 @@ export const PatientList = () => {
       
       if (requestRef.current !== requestId) return; // Ignore stale request
       
-      setPatients(prev => isNewQuery ? results.data : [...prev, ...results.data]);
-      setHasMore(results.total > skip + results.data.length);
-      setPage(pageIndex);
+      if (results && Array.isArray(results.data)) {
+        setPatients(prev => isNewQuery ? results.data : [...prev, ...results.data]);
+        setHasMore((results.total || 0) > skip + results.data.length);
+        setPage(pageIndex);
+      }
     } catch (err: any) {
       if (requestRef.current !== requestId) return; // Ignore stale request
       setError(err.message || 'Failed to search patients');
@@ -101,12 +107,95 @@ export const PatientList = () => {
     }
   };
 
+  const refreshDirectoryAfterCreate = async () => {
+    try {
+      const skip = 0;
+      const url = `/api/v1/patients/search?q=${encodeURIComponent(searchQuery.trim())}&skip=${skip}&limit=${PAGE_LIMIT}`;
+      const results = await apiClient<PatientSearchResponse>(url);
+      if (results && Array.isArray(results.data)) {
+        setPatients((prev) => {
+          const fetchedIds = new Set(results.data.map((p) => p.id));
+          const keepLocally = prev.filter((p) => !fetchedIds.has(p.id));
+          return [...keepLocally, ...results.data];
+        });
+        setHasMore((results.total || 0) > results.data.length);
+      }
+    } catch {
+      setRefreshError('Patient registered successfully, but the directory could not be refreshed. Click to retry.');
+    }
+  };
+
+  const handlePatientCreated = async (newPatient: CreatedPatient) => {
+    // Prepend newly created patient to the list so user immediately sees it
+    setPatients((prev) => [
+      {
+        id: newPatient.id,
+        displayId: newPatient.displayId,
+        fullName: newPatient.fullName,
+        phone: newPatient.phone,
+      },
+      ...prev.filter((p) => p.id !== newPatient.id),
+    ]);
+    setCreatedBanner(newPatient);
+    setRefreshError(null);
+
+    // Refresh directory without wiping newly created record
+    await refreshDirectoryAfterCreate();
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto h-full flex flex-col">
-      <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-zinc-900 tracking-tight">Patient Directory</h1>
-        <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">Search patients by name or phone number.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-zinc-900 tracking-tight">Patient Directory</h1>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">Search patients by name or phone number.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsCreateOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] text-[#141518] shadow-xs hover:shadow-md transition-all active:scale-95 text-xs font-bold uppercase tracking-wider self-start sm:self-auto cursor-pointer"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>New Patient</span>
+        </button>
       </div>
+
+      {createdBanner && (
+        <div className="flex items-center justify-between p-3.5 sm:p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs sm:text-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 flex-shrink-0" />
+            <span className="truncate">
+              Patient <strong className="font-semibold text-emerald-900">{createdBanner.fullName}</strong> (ID: {createdBanner.displayId}) registered successfully!
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/staff/patients/${createdBanner.id}`)}
+            className="ml-3 underline font-bold text-emerald-700 hover:text-emerald-900 flex-shrink-0 cursor-pointer"
+          >
+            View Profile
+          </button>
+        </div>
+      )}
+
+      {refreshError && (
+        <div className="flex items-center justify-between p-3.5 sm:p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 text-xs sm:text-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span>{refreshError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setRefreshError(null);
+              searchPatients(searchQuery, 0, true);
+            }}
+            className="ml-3 underline font-bold text-amber-800 hover:text-amber-950 flex-shrink-0 cursor-pointer"
+          >
+            Retry Refresh
+          </button>
+        </div>
+      )}
       
       <div className="bg-[#FAF7F2] p-4 sm:p-6 md:p-8 rounded-3xl shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] border border-white/85 flex-1 flex flex-col min-h-0">
         <div className="relative mb-4 sm:mb-6 flex-shrink-0 group">
@@ -196,6 +285,12 @@ export const PatientList = () => {
           </div>
         )}
       </div>
+
+      <CreatePatientModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onPatientCreated={handlePatientCreated}
+      />
     </div>
   );
 };

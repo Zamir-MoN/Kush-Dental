@@ -18,6 +18,7 @@ export function isMarkdown(text: string): boolean {
 
 export interface MarkdownOptions {
   stripDuplicateTitle?: string;
+  demoteH1ToH2?: boolean;
 }
 
 export function formatMarkdownToHtml(raw: string, options?: MarkdownOptions): string {
@@ -27,10 +28,24 @@ export function formatMarkdownToHtml(raw: string, options?: MarkdownOptions): st
 
   // If already clean HTML without raw markdown markers, return as is
   if (/<(p|h[1-6]|ul|ol|table|blockquote)[\s>]/i.test(text) && !/(#{1,4}\s|\*\*[^*]+\*\*|^\s*[\*\-]\s+)/m.test(text)) {
-    return DOMPurify.sanitize(text, {
+    let sanitized = DOMPurify.sanitize(text, {
       ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'strong', 'em', 'code', 'a', 'ul', 'ol', 'li', 'blockquote', 'br', 'span', 'div', 'u', 's', 'strike', 'del'],
       ALLOWED_ATTR: ['href', 'target', 'rel', 'class', 'style'],
     });
+    if (options?.stripDuplicateTitle) {
+      const normTitle = options.stripDuplicateTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+      sanitized = sanitized.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (match, inner) => {
+        const normInner = inner.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (normInner === normTitle || (normTitle.length > 10 && (normInner.includes(normTitle) || normTitle.includes(normInner)))) {
+          return '';
+        }
+        return match;
+      });
+    }
+    if (options?.demoteH1ToH2) {
+      sanitized = sanitized.replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/gi, '<h2$1>$2</h2>');
+    }
+    return sanitized;
   }
 
   // If text is wrapped in HTML tags like <p>...</p> but contains raw markdown markers (#, **, *),
@@ -139,7 +154,18 @@ export function formatMarkdownToHtml(raw: string, options?: MarkdownOptions): st
       flushParagraph();
       closeLists();
       closeBlockquote();
-      htmlParts.push(trimmed);
+      let tagHtml = trimmed;
+      if (options?.stripDuplicateTitle && /^<h1[\s>]/i.test(tagHtml)) {
+        const normTitle = options.stripDuplicateTitle.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normInner = tagHtml.replace(/<[^>]+>/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (normInner === normTitle || (normTitle.length > 10 && (normInner.includes(normTitle) || normTitle.includes(normInner)))) {
+          continue;
+        }
+      }
+      if (options?.demoteH1ToH2 && /^<h1[\s>]/i.test(tagHtml)) {
+        tagHtml = tagHtml.replace(/^<h1(\s[^>]*)?>/i, '<h2$1>').replace(/<\/h1>$/i, '</h2>');
+      }
+      htmlParts.push(tagHtml);
       continue;
     }
 
@@ -157,7 +183,8 @@ export function formatMarkdownToHtml(raw: string, options?: MarkdownOptions): st
       flushParagraph();
       closeLists();
       closeBlockquote();
-      htmlParts.push(`<h1>${formatInline(h1Text)}</h1>`);
+      const tag = options?.demoteH1ToH2 ? 'h2' : 'h1';
+      htmlParts.push(`<${tag}>${formatInline(h1Text)}</${tag}>`);
       continue;
     }
 

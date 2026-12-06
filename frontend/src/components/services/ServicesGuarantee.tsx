@@ -21,8 +21,8 @@ export const ServicesGuarantee: React.FC = () => {
       icon: SmileCurveIcon,
       badge: "ANXIETY-FREE COMFORT",
       title: "Gentle Anesthesia Protocol",
-      desc: "Computerized delivery with zero injection pressure sting.",
-      points: ["Zero Needle Sting", "Quiet Private Treatment Suites", "Warm Herbal Refreshments"]
+      desc: "Computerized delivery minimizing injection pressure discomfort.",
+      points: ["Comfort-Focused Delivery", "Quiet Private Treatment Suites", "Warm Herbal Refreshments"]
     },
     {
       num: "03",
@@ -36,7 +36,7 @@ export const ServicesGuarantee: React.FC = () => {
       num: "04",
       icon: DentalCrownIcon,
       badge: "SURGICAL INTEGRITY",
-      title: "Lifetime Implant Warranty",
+      title: "Comprehensive Implant Warranty",
       desc: "Certified implants and restorations with structured warranty.",
       points: ["Certified Titanium & Zirconia", "Complimentary Follow-Up Checkups", "Dedicated 24/7 Clinical Concierge"]
     }
@@ -56,7 +56,7 @@ export const ServicesGuarantee: React.FC = () => {
         <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10 reveal-up">
           <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-white leading-[1.15] tracking-tight mb-2.5">
             Our Clinical Protocols &amp; <br />
-            <span className="italic font-normal text-[#DCA51B]">Patient Guarantees</span><span className="text-[#DCA51B]">.</span>
+            <span className="italic font-normal text-[#DCA51B]">Quality Assurances</span><span className="text-[#DCA51B]">.</span>
           </h2>
 
           <p className="text-zinc-400 text-xs sm:text-[13px] font-sans font-light leading-relaxed max-w-xl mx-auto">

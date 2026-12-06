@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /assets/
+Allow: /images/
+
+# Crawl Access Permitted for Directive Discovery & Verification
+# /book and /staff serve X-Robots-Tag & noindex headers to ensure full deindexing
+# /portal serves 301 permanent redirect to apex canonical root
+
+# Disallow Backend API Endpoints & Diagnostic Probes (Crawl Budget & Server Protection)
+Disallow: /api
+Disallow: /api/
+Disallow: /health
+Disallow: /health/
+
+# Canonical XML Sitemap Declaration
+Sitemap: https://kushdental.in/sitemap.xml

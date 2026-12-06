@@ -33,7 +33,7 @@ describe('Users Directory', () => {
     it('renders initial loading state and fetches users with skip=0, limit=50', async () => {
       vi.mocked(apiClient).mockReturnValue(new Promise(() => {}));
       render(<MemoryRouter><Users /></MemoryRouter>);
-      expect(screen.getAllByText('Users Directory')[0]).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Users Directory' })).toBeInTheDocument();
       expect(apiClient).toHaveBeenCalledWith('/api/v1/users?skip=0&limit=50');
     });
 

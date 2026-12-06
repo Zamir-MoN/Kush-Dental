@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status as fastapi_status, Query
+from fastapi import APIRouter, Depends, HTTPException, status as fastapi_status, Query, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from uuid import UUID
@@ -16,12 +16,14 @@ from app.schemas.appointment import (
     AppointmentNoteResponse,
     AppointmentListResponse,
     PatientLookupResponse,
-    DoctorLookupResponse
+    DoctorLookupResponse,
+    AppointmentConvertRequest,
+    FollowUpCreate
 )
-from app.models import Role, User, AppointmentStatus, Appointment
+from app.models import Role, User, AppointmentStatus, Appointment, AppointmentCategory
 from app.repositories import appointment_repo, patient_repo, user_repo
 from app.services import appointment_service
-from app.api.dependencies import require_roles, verify_csrf_token
+from app.api.dependencies import require_roles, verify_csrf_token, require_manual_delete_enabled
 
 router = APIRouter()
 
@@ -78,7 +80,8 @@ async def create_appointment_note(
     db: AsyncSession = Depends(get_db)
 ):
     try:
-        note = await appointment_service.add_internal_note(db, apt_id, note_in.note, current_user.id)
+        doc_id = current_user.id if current_user.role == Role.DOCTOR else None
+        note = await appointment_service.add_internal_note(db, apt_id, note_in.note, current_user.id, doctor_id=doc_id)
         await db.commit()
         return note
     except Exception as e:
@@ -96,7 +99,8 @@ async def update_appointment(
         raise HTTPException(status_code=fastapi_status.HTTP_403_FORBIDDEN, detail="Staff cannot modify treatment")
         
     try:
-        apt = await appointment_service.update_appointment(db, apt_id, apt_update, current_user.id)
+        doc_id = current_user.id if current_user.role == Role.DOCTOR else None
+        apt = await appointment_service.update_appointment(db, apt_id, apt_update, current_user.id, doctor_id=doc_id)
         await db.commit()
         return apt
     except Exception as e:
@@ -108,17 +112,23 @@ async def list_appointments(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     status: Optional[AppointmentStatus] = None,
+    category: Optional[AppointmentCategory] = None,
     startDate: Optional[datetime] = None,
     endDate: Optional[datetime] = None,
     doctorId: Optional[UUID] = None,
     patientId: Optional[UUID] = None,
-    orderDesc: bool = False,
+    orderDesc: bool = True,
     current_user: User = Depends(require_roles([Role.DOCTOR, Role.STAFF])),
     db: AsyncSession = Depends(get_db)
 ):
     if startDate and endDate and startDate >= endDate:
         raise HTTPException(status_code=fastapi_status.HTTP_400_BAD_REQUEST, detail="startDate must be before endDate")
         
+    effective_doctor_id = doctorId
+    if current_user.role == Role.DOCTOR:
+        if doctorId and doctorId != current_user.id:
+            raise HTTPException(status_code=fastapi_status.HTTP_403_FORBIDDEN, detail="Access denied to other doctors' appointments")
+
     effective_start = startDate
     effective_end = endDate
     effective_start_str = startDate.strftime('%Y-%m-%d') if startDate else None
@@ -130,9 +140,10 @@ async def list_appointments(
         limit=limit, 
         start_date=effective_start, 
         end_date=effective_end, 
-        doctor_id=doctorId,
+        doctor_id=effective_doctor_id,
         patient_id=patientId,
         status=status,
+        category=category,
         order_desc=orderDesc
     )
     
@@ -147,6 +158,26 @@ async def list_appointments(
         effectiveEndDateStr=effective_end_str
     )
 
+@router.post("/{apt_id}/follow-up", response_model=AppointmentResponse, status_code=fastapi_status.HTTP_201_CREATED, dependencies=[Depends(verify_csrf_token)])
+async def create_follow_up_appointment(
+    apt_id: UUID,
+    follow_up_in: FollowUpCreate,
+    current_user: User = Depends(require_roles([Role.DOCTOR, Role.STAFF])),
+    db: AsyncSession = Depends(get_db)
+):
+    try:
+        apt = await appointment_service.schedule_follow_up(
+            db,
+            parent_id=apt_id,
+            follow_up_in=follow_up_in,
+            actor_id=current_user.id
+        )
+        await db.commit()
+        return apt
+    except Exception as e:
+        await db.rollback()
+        raise e
+
 @router.patch("/{apt_id}/status", response_model=AppointmentResponse, dependencies=[Depends(verify_csrf_token)])
 async def update_appointment_status(
     apt_id: UUID,
@@ -160,9 +191,55 @@ async def update_appointment_status(
             raise HTTPException(status_code=fastapi_status.HTTP_403_FORBIDDEN, detail="Staff cannot transition to COMPLETED or NO_SHOW")
 
     try:
-        apt = await appointment_service.update_appointment_status(db, apt_id, status_update, current_user.id)
+        doc_id = current_user.id if current_user.role == Role.DOCTOR else None
+        apt = await appointment_service.update_appointment_status(db, apt_id, status_update, current_user.id, doctor_id=doc_id)
         await db.commit()
         return apt
     except Exception as e:
         await db.rollback()
         raise e
+
+@router.post("/{apt_id}/convert", response_model=AppointmentResponse, dependencies=[Depends(verify_csrf_token)])
+async def convert_appointment(
+    apt_id: UUID,
+    payload: Optional[AppointmentConvertRequest] = Body(None),
+    confirm_existing_family: bool = Query(False),
+    confirm_add_to_family: bool = Query(False),
+    family_id: Optional[UUID] = Query(None),
+    current_user: User = Depends(require_roles([Role.DOCTOR, Role.STAFF])),
+    db: AsyncSession = Depends(get_db)
+):
+    should_confirm = (payload.is_confirmed if payload else False) or confirm_existing_family or confirm_add_to_family
+    target_family_id = (payload.familyId if payload and payload.familyId else None) or family_id
+
+    try:
+        doc_id = current_user.id if current_user.role == Role.DOCTOR else None
+        apt = await appointment_service.convert_appointment_to_patient(
+            db,
+            apt_id=apt_id,
+            confirm_existing_family=should_confirm,
+            target_family_id=target_family_id,
+            current_user=current_user,
+            doctor_id=doc_id
+        )
+        await db.commit()
+        return apt
+    except Exception as e:
+        await db.rollback()
+        raise e
+
+@router.delete("/{apt_id}", status_code=fastapi_status.HTTP_200_OK, dependencies=[Depends(verify_csrf_token), Depends(require_manual_delete_enabled)])
+async def delete_appointment(
+    apt_id: UUID,
+    current_user: User = Depends(require_roles([Role.DOCTOR, Role.STAFF, Role.ADMIN])),
+    db: AsyncSession = Depends(get_db)
+):
+    try:
+        apt = await appointment_service.delete_appointment(db, apt_id, current_user.id)
+        await db.commit()
+        return {"detail": "Appointment deleted successfully", "id": str(apt.id)}
+    except Exception as e:
+        await db.rollback()
+        raise e
+
+

@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import type { UIEvent } from 'react';
-import { Loader2, Users as UsersIcon, Shield, Calendar, AlertCircle } from 'lucide-react';
+import { Loader2, Users as UsersIcon, Shield, Calendar, AlertCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import { useAuth } from '../../context/AuthContext';
+import { CreateUserModal } from '../../components/modals/CreateUserModal';
+import { CustomSelect } from '../../components/ui/CustomSelect';
 
 interface UserResponse {
   id: string;
@@ -41,6 +43,18 @@ export const Users = () => {
   const [editRole, setEditRole] = useState<'DOCTOR' | 'STAFF'>('STAFF');
   const [isSaving, setIsSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  // User creation states
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  const handleUserCreated = (newUser: UserResponse) => {
+    setUsers(prev => [newUser, ...prev]);
+    setSuccessBanner(`User account for ${newUser.email} created successfully.`);
+    setTimeout(() => {
+      setSuccessBanner(null);
+    }, 6000);
+  };
 
   const loadUsers = async (pageIndex: number = 0, isInitialLoad: boolean = true) => {
     const requestId = ++requestRef.current;
@@ -158,10 +172,38 @@ export const Users = () => {
 
   return (
     <div className="space-y-4 sm:space-y-6 max-w-6xl mx-auto h-full flex flex-col">
-      <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-zinc-900 tracking-tight">Users Directory</h1>
-        <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">Manage internal clinic staff and doctor accounts.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-zinc-900 tracking-tight">Users Directory</h1>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">Manage internal clinic staff and doctor accounts.</p>
+        </div>
+        {authUser?.role === 'DOCTOR' && (
+          <button
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-[#141518] bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] shadow-xs hover:brightness-105 active:scale-95 transition-all cursor-pointer w-fit"
+          >
+            <UserPlus size={16} />
+            <span>New User</span>
+          </button>
+        )}
       </div>
+
+      {successBanner && (
+        <div className="bg-emerald-50 text-emerald-800 p-4 rounded-xl text-xs sm:text-sm border border-emerald-200 flex items-center justify-between gap-3 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessBanner(null)}
+            className="text-emerald-600 hover:text-emerald-800 text-xs font-semibold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       
       <div className="bg-white rounded-2xl shadow-xs border border-[#E8E2D5] flex-1 flex flex-col min-h-0 overflow-hidden">
         {isLoading && page === 0 ? (
@@ -270,141 +312,153 @@ export const Users = () => {
 
       {/* Edit User Modal */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex min-h-screen items-center justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
-              <div className="absolute inset-0 bg-gray-500 opacity-75" onClick={() => !isSaving && setEditingUser(null)}></div>
-            </div>
-            <span className="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-            <div className="inline-block transform overflow-hidden rounded-lg bg-white px-4 pt-5 pb-4 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
-              <div>
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
-                  <UsersIcon className="h-6 w-6 text-blue-600" aria-hidden="true" />
-                </div>
-                <div className="mt-3 text-center sm:mt-5">
-                  <h3 className="text-lg font-medium leading-6 text-gray-900">Edit User</h3>
-                  <div className="mt-2">
-                    <p className="text-sm text-gray-500">
-                      Update details for {editingUser.email}.
-                    </p>
-                  </div>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !isSaving && setEditingUser(null)}
+        >
+          <div
+            className="w-full max-w-md bg-[#FAF7F2] rounded-3xl border border-[#E2DACB] shadow-2xl p-6 sm:p-7 space-y-5 animate-in zoom-in-95 duration-200 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DCA51B]/15 text-[#8C6B14] border border-[#DCA51B]/30 shadow-xs">
+                <UsersIcon className="h-6 w-6 text-[#8C6B14]" aria-hidden="true" />
+              </div>
+              <div className="mt-3.5 text-center sm:mt-4">
+                <h3 className="text-lg font-bold leading-6 text-zinc-900 tracking-tight">Edit User</h3>
+                <div className="mt-1">
+                  <p className="text-xs text-zinc-500">
+                    Update details for <span className="font-semibold text-zinc-700">{editingUser.email}</span>
+                  </p>
                 </div>
               </div>
-              
-              {modalError && (
-                <div className="mt-4 bg-red-50 text-red-600 p-3 rounded-md text-sm flex items-start gap-2">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                  <span>{modalError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSaveEdit} className="mt-5 sm:mt-6 space-y-4 text-left">
-                <div>
-                  <label htmlFor="email" className="block text-xs font-bold text-zinc-600 uppercase tracking-wide mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    id="email"
-                    required
-                    className="block w-full rounded-xl bg-[#FAF7F2] border border-[#E2DACB] p-2.5 text-zinc-900 text-sm focus:border-[#DCA51B] focus:ring-1 focus:ring-[#DCA51B] outline-none"
-                    value={editEmail}
-                    onChange={(e) => setEditEmail(e.target.value)}
-                    disabled={isSaving}
-                  />
-                </div>
-                
-                <div>
-                  <label htmlFor="role" className="block text-xs font-bold text-zinc-600 uppercase tracking-wide mb-1">Role</label>
-                  <select
-                    id="role"
-                    className="block w-full rounded-xl bg-[#FAF7F2] border border-[#E2DACB] p-2.5 text-zinc-900 text-sm focus:border-[#DCA51B] focus:ring-1 focus:ring-[#DCA51B] outline-none cursor-pointer font-semibold"
-                    value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as 'DOCTOR' | 'STAFF')}
-                    disabled={isSaving}
-                  >
-                    <option value="DOCTOR" disabled={editingUser.id === authUser?.id && editRole === 'STAFF'}>Doctor</option>
-                    <option value="STAFF" disabled={editingUser.id === authUser?.id}>Staff</option>
-                  </select>
-                  {editingUser.id === authUser?.id && (
-                    <p className="mt-1 text-xs text-amber-600">You cannot downgrade your own role to Staff.</p>
-                  )}
-                </div>
-
-                <div className="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-                  <button
-                    type="submit"
-                    disabled={isSaving}
-                    className="inline-flex w-full justify-center rounded-xl bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] px-4 py-2.5 text-sm font-bold text-[#141518] shadow-xs hover:brightness-105 focus:outline-none sm:col-start-2 disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Save Changes'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    className="mt-3 inline-flex w-full justify-center rounded-xl border border-[#E2DACB] bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-xs hover:bg-[#FAF7F2] sm:col-start-1 sm:mt-0 cursor-pointer"
-                    onClick={() => setEditingUser(null)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
             </div>
+            
+            {modalError && (
+              <div className="bg-red-50 text-red-700 p-3.5 rounded-xl text-xs flex items-start gap-2 border border-red-200">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600" />
+                <span className="font-medium">{modalError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEdit} className="space-y-4 text-left">
+              <div>
+                <label htmlFor="email" className="block text-xs font-bold text-zinc-600 uppercase tracking-wider mb-1.5">Email Address</label>
+                <input
+                  type="email"
+                  id="email"
+                  required
+                  className="block w-full rounded-xl bg-white border border-[#E2DACB] px-3.5 py-2.5 text-zinc-900 text-sm focus:border-[#DCA51B] focus:ring-2 focus:ring-[#DCA51B]/40 outline-none transition-all"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  disabled={isSaving}
+                />
+              </div>
+              
+              <div>
+                <label htmlFor="role" className="block text-xs font-bold text-zinc-600 uppercase tracking-wider mb-1.5">Role</label>
+                <CustomSelect
+                  id="role"
+                  className="w-full"
+                  value={editRole}
+                  onChange={(val) => setEditRole(val as 'DOCTOR' | 'STAFF')}
+                  disabled={isSaving}
+                  options={[
+                    { value: 'DOCTOR', label: 'Doctor', disabled: editingUser.id === authUser?.id && editRole === 'STAFF' },
+                    { value: 'STAFF', label: 'Staff', disabled: editingUser.id === authUser?.id },
+                  ]}
+                />
+                {editingUser.id === authUser?.id && (
+                  <p className="mt-1.5 text-xs text-amber-700 font-medium">You cannot downgrade your own role to Staff.</p>
+                )}
+              </div>
+
+              <div className="mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3 pt-4 border-t border-[#E8E2D5]">
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex w-full justify-center items-center gap-2 rounded-xl bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] px-4 py-2.5 text-sm font-bold text-[#141518] shadow-xs hover:brightness-105 active:scale-95 focus:outline-none sm:col-start-2 disabled:opacity-50 cursor-pointer transition-all"
+                >
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save Changes'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  className="mt-3 inline-flex w-full justify-center rounded-xl border border-[#E2DACB] bg-white px-4 py-2.5 text-sm font-semibold text-zinc-600 shadow-xs hover:bg-zinc-100/60 sm:col-start-1 sm:mt-0 cursor-pointer transition-all"
+                  onClick={() => setEditingUser(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
       {/* Deactivate User Modal */}
       {deactivatingUser && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex min-h-screen items-center justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-            <div className="fixed inset-0 transition-opacity" aria-hidden="true">
-              <div className="absolute inset-0 bg-gray-500 opacity-75" onClick={() => !isSaving && setDeactivatingUser(null)}></div>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !isSaving && setDeactivatingUser(null)}
+        >
+          <div
+            className="w-full max-w-md bg-[#FAF7F2] rounded-3xl border border-[#E2DACB] shadow-2xl p-6 sm:p-7 space-y-5 animate-in zoom-in-95 duration-200 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:flex sm:items-start">
+              <div className="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-red-100 border border-red-200 sm:mx-0 sm:h-10 sm:w-10">
+                <AlertCircle className="h-5 w-5 text-red-600" aria-hidden="true" />
+              </div>
+              <div className="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                <h3 className="text-lg font-bold leading-6 text-zinc-900 tracking-tight">Deactivate User</h3>
+                <div className="mt-1.5">
+                  <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed">
+                    Are you sure you want to deactivate the account for <strong className="text-zinc-900">{deactivatingUser.email}</strong>? 
+                    They will immediately lose access to the system.
+                  </p>
+                </div>
+              </div>
             </div>
-            <span className="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-            <div className="inline-block transform overflow-hidden rounded-lg bg-white px-4 pt-5 pb-4 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
-              <div className="sm:flex sm:items-start">
-                <div className="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 sm:mx-0 sm:h-10 sm:w-10">
-                  <AlertCircle className="h-6 w-6 text-red-600" aria-hidden="true" />
-                </div>
-                <div className="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
-                  <h3 className="text-lg font-medium leading-6 text-gray-900">Deactivate User</h3>
-                  <div className="mt-2">
-                    <p className="text-sm text-gray-500">
-                      Are you sure you want to deactivate the account for <strong>{deactivatingUser.email}</strong>? 
-                      They will immediately lose access to the system. This action will log them out of all active sessions.
-                    </p>
-                  </div>
-                </div>
-              </div>
 
-              {modalError && (
-                <div className="mt-4 bg-red-50 text-red-600 p-3 rounded-md text-sm flex items-start gap-2">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
-                  <span>{modalError}</span>
-                </div>
-              )}
-
-              <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  className="inline-flex w-full justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50"
-                  onClick={handleDeactivate}
-                >
-                  {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Deactivate'}
-                </button>
-                <button
-                  type="button"
-                  disabled={isSaving}
-                  className="mt-3 inline-flex w-full justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-base font-medium text-zinc-700 shadow-sm hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-[#DCA51B] focus:ring-offset-2 sm:mt-0 sm:w-auto sm:text-sm"
-                  onClick={() => setDeactivatingUser(null)}
-                >
-                  Cancel
-                </button>
+            {modalError && (
+              <div className="bg-red-50 text-red-700 p-3.5 rounded-xl text-xs flex items-start gap-2 border border-red-200">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600" />
+                <span className="font-medium">{modalError}</span>
               </div>
+            )}
+
+            <div className="mt-6 sm:flex sm:flex-row-reverse sm:gap-3 pt-4 border-t border-[#E8E2D5]">
+              <button
+                type="button"
+                disabled={isSaving}
+                className="inline-flex w-full justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-red-700 focus:outline-none sm:w-auto disabled:opacity-50 cursor-pointer transition-all"
+                onClick={handleDeactivate}
+              >
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Deactivate'}
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                className="mt-3 inline-flex w-full justify-center rounded-xl border border-[#E2DACB] bg-white px-4 py-2.5 text-sm font-semibold text-zinc-600 shadow-xs hover:bg-zinc-100/60 focus:outline-none sm:mt-0 sm:w-auto cursor-pointer transition-all"
+                onClick={() => setDeactivatingUser(null)}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Create User Modal */}
+      <CreateUserModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={handleUserCreated}
+      />
     </div>
   );
 };

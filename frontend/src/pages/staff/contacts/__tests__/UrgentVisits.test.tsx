@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { ContactList } from '../ContactList';
@@ -59,13 +59,15 @@ describe('Urgent Visits Queue Frontend', () => {
     await waitFor(() => {
       // It should call apiClient with the right parameters
       expect(apiClient).toHaveBeenCalledWith(
-        expect.stringContaining('priority=URGENT&status=OPEN&status=IN_PROGRESS&priority_sort=true')
+        expect.stringContaining('priority=URGENT&status=OPEN&status=IN_PROGRESS&status=CONTACTED&status=CANCELLED&priority_sort=true')
       );
       
       // It should render the Urgent Visit indicator
       expect(screen.getByText('Urgent Visits')).toBeInTheDocument();
-      expect(screen.getByText('Urgent Doe')).toBeInTheDocument();
-      expect(screen.getByText('Urgent')).toBeInTheDocument();
+      const table = document.querySelector('table');
+      expect(table).toBeInTheDocument();
+      expect(within(table!).getByText('Urgent Doe')).toBeInTheDocument();
+      expect(within(table!).getByText('Urgent')).toBeInTheDocument();
     });
   });
 

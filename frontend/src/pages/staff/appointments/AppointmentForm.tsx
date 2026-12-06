@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Search, Save, AlertCircle, X } from 'lucide-react';
 import { apiClient } from '../../../lib/apiClient';
 import { CLINIC_HOURS, formatTime12Hour } from '../../../lib/clinicHours';
+import { getDayBoundariesUtc } from '../../../lib/formatters';
+import { PortalSelect } from '../../../components/ui/PortalSelect';
 
 interface AppointmentFormProps {
   isDoctor: boolean;
@@ -27,9 +29,13 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
   const [error, setError] = useState<string | null>(null);
   
   // Form fields
+  const initialCategory = appointment?.category || searchParams.get('category') || prefill?.category || 'GENERAL';
+  const [category, setCategory] = useState<string>(initialCategory);
   const [patientId, setPatientId] = useState(appointment?.patientId || searchParams.get('patientId') || prefill?.patientId || '');
   const [doctorId, setDoctorId] = useState(appointment?.doctorId || prefill?.doctorId || '');
-  const [treatment, setTreatment] = useState(appointment?.treatment || prefill?.treatment || '');
+  const [treatment, setTreatment] = useState(
+    appointment?.treatment || searchParams.get('treatment') || prefill?.treatment || (initialCategory === 'URGENT_VISIT' ? 'Urgent Dental Care' : '')
+  );
   
   // Format for datetime-local
   const formatForInput = (isoString?: string) => {
@@ -42,8 +48,61 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
     return localISOTime;
   };
 
-  const [startsAt, setStartsAt] = useState(formatForInput(appointment?.startsAt));
-  const [endsAt, setEndsAt] = useState(formatForInput(appointment?.endsAt));
+  // Duration calculation logic: respect existing appointment duration, treatment rules, and slot standards
+  const getAppointmentDurationMs = (treatmentName?: string, _cat?: string): number => {
+    // 1. If edit mode with existing valid duration, preserve it
+    if (isEdit && appointment?.startsAt && appointment?.endsAt) {
+      const s = new Date(appointment.startsAt).getTime();
+      const e = new Date(appointment.endsAt).getTime();
+      if (!isNaN(s) && !isNaN(e) && e > s) {
+        return e - s;
+      }
+    }
+    
+    // 2. Treatment-specific duration rules
+    if (treatmentName) {
+      const lower = treatmentName.toLowerCase();
+      if (lower.includes('whitening')) return 60 * 60000;
+      if (lower.includes('surgery') || lower.includes('extraction') || lower.includes('root canal')) return 45 * 60000;
+      if (lower.includes('cbct') || lower.includes('scan') || lower.includes('x-ray')) return 15 * 60000;
+    }
+    
+    // 3. Category & standard clinic slot default: 30 minutes
+    return 30 * 60000;
+  };
+
+  const calculateLocalEnd = (startLocalStr: string, treatmentName?: string, cat?: string): string => {
+    if (!startLocalStr) return '';
+    const d = new Date(startLocalStr);
+    if (isNaN(d.getTime())) return '';
+    const durationMs = getAppointmentDurationMs(treatmentName, cat);
+    const computedEnd = new Date(d.getTime() + durationMs);
+    const tzOffset = computedEnd.getTimezoneOffset() * 60000;
+    return new Date(computedEnd.getTime() - tzOffset).toISOString().slice(0, 16);
+  };
+
+  const initialStartsAt = formatForInput(appointment?.startsAt);
+  const [startsAt, setStartsAt] = useState(initialStartsAt);
+  const [endsAt, setEndsAt] = useState(() => {
+    if (appointment?.endsAt) {
+      return formatForInput(appointment.endsAt);
+    }
+    return initialStartsAt ? calculateLocalEnd(initialStartsAt, treatment, category) : '';
+  });
+
+  const handleDateChange = (newDate: string) => {
+    setAppointmentDate(newDate);
+    if (startsAt) {
+      setStartsAt('');
+      setEndsAt('');
+    }
+  };
+
+  useEffect(() => {
+    if (startsAt) {
+      setEndsAt(calculateLocalEnd(startsAt, treatment, category));
+    }
+  }, [treatment, category]);
 
   const [appointmentDate, setAppointmentDate] = useState(() => {
     if (appointment?.startsAt) {
@@ -59,9 +118,8 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
       if (!appointmentDate) return;
       try {
         setLoadingSlots(true);
-        const start = new Date(`${appointmentDate}T00:00:00`).toISOString();
-        const end = new Date(`${appointmentDate}T23:59:59`).toISOString();
-        const res = await apiClient<any>(`/api/v1/appointments?startDate=${start}&endDate=${end}&limit=100`);
+        const { startIso, endIso } = getDayBoundariesUtc(appointmentDate);
+        const res = await apiClient<any>(`/api/v1/appointments?startDate=${startIso}&endDate=${endIso}&limit=100`);
         setDayAppointments(res?.data || []);
       } catch (e) {
         console.error(e);
@@ -98,6 +156,21 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
   const [searchingPatient, setSearchingPatient] = useState(false);
   const [patientLookupResults, setPatientLookupResults] = useState<any[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<any>(appointment?.patient || prefill?.patient || null);
+  
+  useEffect(() => {
+    if (patientId && !selectedPatient) {
+      const promise = apiClient<any>(`/api/v1/patients/${patientId}`);
+      if (promise && typeof promise.then === 'function') {
+        promise
+          .then(p => {
+            if (p) setSelectedPatient(p);
+          })
+          .catch(err => {
+            console.error('Failed to load preselected patient:', err);
+          });
+      }
+    }
+  }, [patientId, selectedPatient]);
   
   // New Patient Mode
   type PatientMode = 'EXISTING' | 'NEW';
@@ -152,13 +225,19 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!startsAt || !endsAt) {
-      setError("Please provide start and end times.");
+    if (!startsAt) {
+      setError("Please provide an appointment start time.");
+      return;
+    }
+    
+    const computedEnd = endsAt || calculateLocalEnd(startsAt, treatment, category);
+    if (!computedEnd) {
+      setError("Could not determine appointment end time. Please select a valid start time.");
       return;
     }
     
     const startIso = new Date(startsAt).toISOString();
-    const endIso = new Date(endsAt).toISOString();
+    const endIso = new Date(computedEnd).toISOString();
     
     if (new Date(startIso) >= new Date(endIso)) {
       setError("End time must be after start time.");
@@ -169,11 +248,17 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
       setLoading(true);
       setError(null);
       
+      const contactId = searchParams.get('contactId') || prefill?.contactId;
       const payload: any = {
         startsAt: startIso,
         endsAt: endIso,
         doctorId: doctorId || null,
+        category: category,
       };
+
+      if (contactId) {
+        payload.contactId = contactId;
+      }
 
       if (!isEdit || isDoctor) {
         payload.treatment = treatment;
@@ -245,7 +330,7 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-[#E8E2D5] space-y-6">
+    <form onSubmit={handleSubmit} className="bg-white p-4 sm:p-8 rounded-2xl shadow-sm border border-[#E8E2D5] space-y-5 sm:space-y-6">
       {error && (
         <div className="bg-red-50 text-red-700 p-4 rounded-xl flex items-start border border-red-200 text-sm">
           <AlertCircle className="w-5 h-5 mr-2 flex-shrink-0 mt-0.5" />
@@ -409,32 +494,56 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
         </div>
 
         <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Category</label>
+          <PortalSelect
+            ariaLabel="Category"
+            value={category}
+            onChange={(newCat) => {
+              setCategory(newCat);
+              if (newCat === 'URGENT_VISIT' && !treatment) {
+                setTreatment('Urgent Dental Care');
+              }
+            }}
+            options={[
+              { value: 'GENERAL', label: 'General' },
+              { value: 'FOLLOW_UP', label: 'Follow-up' },
+              { value: 'URGENT_VISIT', label: 'Urgent Visit' },
+            ]}
+          />
+        </div>
+
+        <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Doctor</label>
-          <div>
-            <select
-              value={doctorId}
-              onChange={(e) => setDoctorId(e.target.value)}
-              className="block w-full px-3.5 py-2.5 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] text-sm transition-all cursor-pointer"
-            >
-              <option value="">Unassigned</option>
-              {Array.isArray(doctors) && doctors.map(d => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          </div>
+          <PortalSelect
+            ariaLabel="Doctor"
+            value={doctorId}
+            onChange={(val) => setDoctorId(val)}
+            options={[
+              { value: '', label: 'Unassigned' },
+              ...(Array.isArray(doctors) ? doctors.map((d) => ({ value: d.id, label: d.name })) : []),
+            ]}
+          />
         </div>
         
         <div className="sm:col-span-2 border-t border-[#E8E2D5] pt-6 mt-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div>
               <h3 className="text-sm font-bold text-zinc-900">Available Time Slots</h3>
-              <p className="text-xs text-zinc-500">Select a time to automatically set the appointment duration.</p>
+              <p className="text-xs text-zinc-500">
+                {startsAt && endsAt ? (
+                  <span className="font-semibold text-[#8C6B14]">
+                    Selected: {formatTime12Hour(new Date(startsAt).toTimeString().slice(0,5))} – {formatTime12Hour(new Date(endsAt).toTimeString().slice(0,5))}
+                  </span>
+                ) : (
+                  "Select a time slot to schedule the appointment."
+                )}
+              </p>
             </div>
             <div>
               <input
                 type="date"
                 value={appointmentDate}
-                onChange={(e) => setAppointmentDate(e.target.value)}
+                onChange={(e) => handleDateChange(e.target.value)}
                 className="block w-full sm:w-auto px-3.5 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] text-sm font-medium"
               />
             </div>
@@ -470,13 +579,13 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
                            state = 'BOOKED'; label = 'BOOKED'; blockSelect = true;
                            sublabel = doctorOverlap.patient?.fullName || doctorOverlap.guestName || 'Patient';
                        } else {
-                           state = 'PENDING'; label = 'PENDING';
+                           state = 'PENDING'; label = 'PENDING'; blockSelect = true;
                            sublabel = doctorOverlap.patient?.fullName || doctorOverlap.guestName || 'Request';
                        }
                    } else if (patientOverlap) {
                        state = 'BOOKED'; label = 'BOOKED'; blockSelect = true; sublabel = 'This Patient';
                    } else if (unassignedOverlap) {
-                       state = 'PENDING'; label = 'PENDING'; sublabel = unassignedOverlap.guestName || 'Request';
+                       state = 'PENDING'; label = 'PENDING'; blockSelect = true; sublabel = unassignedOverlap.guestName || 'Request';
                    }
                    
                    const isSelected = startsAt && new Date(startsAt).getTime() === slot.start.getTime();
@@ -488,23 +597,16 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
                       <button 
                          key={i} type="button" disabled={blockSelect}
                          onClick={() => {
-                            const currentStart = startsAt ? new Date(startsAt) : null;
-                            const currentEnd = endsAt ? new Date(endsAt) : null;
-                            let duration = 30 * 60000;
-                            if (currentStart && currentEnd && currentEnd > currentStart) {
-                               duration = currentEnd.getTime() - currentStart.getTime();
-                            }
+                            if (blockSelect) return;
                             const tzOffset = slot.start.getTimezoneOffset() * 60000;
                             const localStart = new Date(slot.start.getTime() - tzOffset).toISOString().slice(0, 16);
                             setStartsAt(localStart);
-                            const newEnd = new Date(slot.start.getTime() + duration);
-                            const localEnd = new Date(newEnd.getTime() - tzOffset).toISOString().slice(0, 16);
-                            setEndsAt(localEnd);
+                            setEndsAt(calculateLocalEnd(localStart, treatment, category));
                          }}
                          className={`p-2 rounded-xl border flex flex-col items-center justify-center text-xs transition-all cursor-pointer ${
                              state === 'AVAILABLE' ? 'border-[#E2DACB] bg-[#FAF7F2] hover:border-[#DCA51B] hover:bg-[#DCA51B]/10 text-zinc-700' :
                              state === 'BOOKED' ? 'border-red-200 bg-red-50 text-red-700 cursor-not-allowed opacity-70' :
-                             state === 'PENDING' ? 'border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-400' :
+                             state === 'PENDING' ? 'border-amber-300 bg-amber-50 text-amber-800 cursor-not-allowed opacity-70' :
                              state === 'SELECTED' ? 'border-[#DCA51B] bg-[#DCA51B] text-[#141518] font-bold shadow-sm' : ''
                          }`}
                       >
@@ -517,42 +619,12 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
               </div>
             )}
             
-            <div className="flex items-center gap-4 mt-4 text-[10px] uppercase tracking-wider font-bold text-zinc-500">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4 text-[10px] uppercase tracking-wider font-bold text-zinc-500">
               <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#FAF7F2] border border-[#E2DACB]"></span> Available</div>
               <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-50 border border-amber-300"></span> Pending</div>
               <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-50 border border-red-200"></span> Booked</div>
               <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#DCA51B] border border-[#DCA51B]"></span> Selected</div>
             </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Custom Start Time</label>
-          <div>
-            <input
-              type="datetime-local"
-              required
-              value={startsAt}
-              onChange={(e) => {
-                 setStartsAt(e.target.value);
-                 const d = new Date(e.target.value);
-                 if (!isNaN(d.getTime())) setAppointmentDate(d.toLocaleDateString('en-CA'));
-              }}
-              className="block w-full px-3.5 py-2.5 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] text-sm transition-all"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Custom End Time</label>
-          <div>
-            <input
-              type="datetime-local"
-              required
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
-              className="block w-full px-3.5 py-2.5 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] text-sm transition-all"
-            />
           </div>
         </div>
       </div>

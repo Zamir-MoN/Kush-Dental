@@ -29,7 +29,7 @@ async def test_appointment_creation(db_session, setup_data):
         patientId=pat.id, doctorId=doc.id, treatment="Checkup",
         startsAt=now, endsAt=now + timedelta(hours=1)
     )
-    apt = await create_appointment(db_session, actor_id=doc.id, apt_in=apt_in)
+    apt = await create_appointment(db_session, apt_in=apt_in, actor_id=doc.id)
     assert apt.id is not None
     assert apt.status == AppointmentStatus.REQUESTED
 
@@ -39,16 +39,16 @@ async def test_nonexistent_patient_and_doctor(db_session, setup_data):
     now = datetime.now(timezone.utc)
     # Nonexistent patient
     with pytest.raises(NotFoundException) as exc:
-        await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+        await create_appointment(db_session, apt_in=AppointmentCreate(
             patientId=uuid.uuid4(), doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-        ))
+        ), actor_id=doc.id)
     assert exc.value.code == "NOT_FOUND"
 
     # Nonexistent doctor
     with pytest.raises(NotFoundException):
-        await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+        await create_appointment(db_session, apt_in=AppointmentCreate(
             patientId=pat.id, doctorId=uuid.uuid4(), treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-        ))
+        ), actor_id=doc.id)
 
 @pytest.mark.asyncio
 async def test_overlapping_appointments(db_session, setup_data):
@@ -56,15 +56,15 @@ async def test_overlapping_appointments(db_session, setup_data):
     now = datetime.now(timezone.utc)
     
     # First appointment
-    apt1 = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt1 = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     
     # Overlapping appointment
     with pytest.raises(ConflictException) as exc:
-        await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+        await create_appointment(db_session, apt_in=AppointmentCreate(
             patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now+timedelta(minutes=30), endsAt=now+timedelta(hours=1, minutes=30)
-        ))
+        ), actor_id=doc.id)
     assert "overlaps" in exc.value.message
 
 @pytest.mark.asyncio
@@ -72,14 +72,14 @@ async def test_adjacent_appointments_allowed(db_session, setup_data):
     doc, pat = setup_data
     now = datetime.now(timezone.utc)
     
-    await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     
     # Exactly adjacent
-    apt2 = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt2 = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now+timedelta(hours=1), endsAt=now+timedelta(hours=2)
-    ))
+    ), actor_id=doc.id)
     assert apt2.id is not None
 
 @pytest.mark.asyncio
@@ -87,24 +87,24 @@ async def test_cancelled_appointment_not_blocking(db_session, setup_data):
     doc, pat = setup_data
     now = datetime.now(timezone.utc)
     
-    apt1 = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt1 = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     await update_appointment_status(db_session, apt1.id, AppointmentUpdateStatus(status=AppointmentStatus.CANCELLED, cancellationReason="Sick"), actor_id=doc.id)
     
     # Slot is now free
-    apt2 = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt2 = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     assert apt2.id is not None
 
 @pytest.mark.asyncio
 async def test_valid_transitions(db_session, setup_data):
     doc, pat = setup_data
     now = datetime.now(timezone.utc)
-    apt = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     
     apt = await update_appointment_status(db_session, apt.id, AppointmentUpdateStatus(status=AppointmentStatus.CONFIRMED), actor_id=doc.id)
     assert apt.status == AppointmentStatus.CONFIRMED
@@ -116,9 +116,9 @@ async def test_valid_transitions(db_session, setup_data):
 async def test_invalid_and_terminal_transitions(db_session, setup_data):
     doc, pat = setup_data
     now = datetime.now(timezone.utc)
-    apt = await create_appointment(db_session, actor_id=doc.id, apt_in=AppointmentCreate(
+    apt = await create_appointment(db_session, apt_in=AppointmentCreate(
         patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1)
-    ))
+    ), actor_id=doc.id)
     
     # REQUESTED -> COMPLETED is invalid
     with pytest.raises(ConflictException):
@@ -142,8 +142,8 @@ async def test_concurrent_appointment_creation(db_session, setup_data):
     apt_in2 = AppointmentCreate(patientId=pat.id, doctorId=doc.id, treatment="C", startsAt=now, endsAt=now+timedelta(hours=1))
 
     # This should succeed
-    await create_appointment(db_session, actor_id=doc.id, apt_in=apt_in1)
+    await create_appointment(db_session, apt_in=apt_in1, actor_id=doc.id)
 
     # This should fail due to concurrency/overlap constraint
     with pytest.raises(ConflictException):
-        await create_appointment(db_session, actor_id=doc.id, apt_in=apt_in2)
+        await create_appointment(db_session, apt_in=apt_in2, actor_id=doc.id)

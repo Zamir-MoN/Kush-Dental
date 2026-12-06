@@ -51,34 +51,34 @@ async def test_users_pagination_subset(client: AsyncClient, doctor_auth_headers:
 
 async def test_doctor_can_create_staff(client: AsyncClient, doctor_auth_headers: dict):
     unique_email = f"staff_{uuid.uuid4().hex[:8]}@test.com"
-    payload = {"email": unique_email, "password": "pass", "role": "STAFF"}
+    payload = {"email": unique_email, "password": "password123", "role": "STAFF"}
     resp = await client.post("/api/v1/users", json=payload, headers=doctor_auth_headers)
     assert resp.status_code == 201
     assert "passwordHash" not in resp.json()
 
 async def test_doctor_can_create_doctor(client: AsyncClient, doctor_auth_headers: dict):
     unique_email = f"doc_{uuid.uuid4().hex[:8]}@test.com"
-    payload = {"email": unique_email, "password": "pass", "role": "DOCTOR"}
+    payload = {"email": unique_email, "password": "password123", "role": "DOCTOR"}
     resp = await client.post("/api/v1/users", json=payload, headers=doctor_auth_headers)
     assert resp.status_code == 201
     assert "passwordHash" not in resp.json()
 
 async def test_staff_cannot_create_users(client: AsyncClient, staff_auth_headers: dict):
     unique_email = f"doc_{uuid.uuid4().hex[:8]}@test.com"
-    payload = {"email": unique_email, "password": "pass", "role": "DOCTOR"}
+    payload = {"email": unique_email, "password": "password123", "role": "DOCTOR"}
     resp = await client.post("/api/v1/users", json=payload, headers=staff_auth_headers)
     assert resp.status_code == 403
 
 async def test_admin_creation_rejected(client: AsyncClient, doctor_auth_headers: dict):
     unique_email = f"admin_{uuid.uuid4().hex[:8]}@test.com"
-    payload = {"email": unique_email, "password": "pass", "role": "ADMIN"}
+    payload = {"email": unique_email, "password": "password123", "role": "ADMIN"}
     resp = await client.post("/api/v1/users", json=payload, headers=doctor_auth_headers)
     assert resp.status_code == 422
 
 async def test_doctor_can_update_email(client: AsyncClient, doctor_auth_headers: dict):
     # Create target
     unique_email = f"staff_{uuid.uuid4().hex[:8]}@test.com"
-    resp = await client.post("/api/v1/users", json={"email": unique_email, "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": unique_email, "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     new_email = f"new_{uuid.uuid4().hex[:8]}@test.com"
@@ -87,7 +87,7 @@ async def test_doctor_can_update_email(client: AsyncClient, doctor_auth_headers:
     assert resp_patch.json()["email"] == new_email
 
 async def test_doctor_can_change_doctor_to_staff(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"doc_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "DOCTOR"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"doc_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "DOCTOR"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"role": "STAFF"}, headers=doctor_auth_headers)
@@ -95,7 +95,7 @@ async def test_doctor_can_change_doctor_to_staff(client: AsyncClient, doctor_aut
     assert resp_patch.json()["role"] == "STAFF"
 
 async def test_doctor_can_change_staff_to_doctor(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"role": "DOCTOR"}, headers=doctor_auth_headers)
@@ -103,35 +103,35 @@ async def test_doctor_can_change_staff_to_doctor(client: AsyncClient, doctor_aut
     assert resp_patch.json()["role"] == "DOCTOR"
 
 async def test_staff_cannot_patch(client: AsyncClient, doctor_auth_headers: dict, staff_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"doc_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "DOCTOR"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"doc_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "DOCTOR"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"role": "STAFF"}, headers=staff_auth_headers)
     assert resp_patch.status_code == 403
 
 async def test_patch_admin_role_rejected(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"role": "ADMIN"}, headers=doctor_auth_headers)
     assert resp_patch.status_code == 422
 
 async def test_patch_unknown_field_rejected(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"unknownField": "bad"}, headers=doctor_auth_headers)
     assert resp_patch.status_code == 422
 
 async def test_patch_passwordhash_rejected(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"passwordHash": "hacked"}, headers=doctor_auth_headers)
     assert resp_patch.status_code == 422
 
 async def test_patch_deletedat_rejected(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"staff_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user_id}", json={"deletedAt": "2026-09-23T10:00:00Z"}, headers=doctor_auth_headers)
@@ -144,8 +144,8 @@ async def test_patch_nonexistent_user(client: AsyncClient, doctor_auth_headers: 
 async def test_patch_duplicate_email(client: AsyncClient, doctor_auth_headers: dict):
     email1 = f"u1_{uuid.uuid4().hex[:8]}@test.com"
     email2 = f"u2_{uuid.uuid4().hex[:8]}@test.com"
-    await client.post("/api/v1/users", json={"email": email1, "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
-    resp2 = await client.post("/api/v1/users", json={"email": email2, "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    await client.post("/api/v1/users", json={"email": email1, "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp2 = await client.post("/api/v1/users", json={"email": email2, "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user2_id = resp2.json()["id"]
     
     resp_patch = await client.patch(f"/api/v1/users/{user2_id}", json={"email": email1}, headers=doctor_auth_headers)
@@ -160,7 +160,7 @@ from app.models import AuditLog
 
 async def test_patch_creates_audit_event(client: AsyncClient, doctor_user, doctor_auth_headers: dict, db_session):
     # clear prior
-    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     # count prior audit
@@ -175,7 +175,7 @@ async def test_patch_creates_audit_event(client: AsyncClient, doctor_user, docto
 
 async def test_delete_user(client: AsyncClient, doctor_auth_headers: dict, db_session):
     # Create user
-    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     # Delete user
@@ -194,7 +194,7 @@ async def test_delete_user(client: AsyncClient, doctor_auth_headers: dict, db_se
     assert resp_del2.status_code == 404
 
 async def test_delete_already_deactivated_returns_404(client: AsyncClient, doctor_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     await client.delete(f"/api/v1/users/{user_id}", headers=doctor_auth_headers)
     
@@ -203,7 +203,7 @@ async def test_delete_already_deactivated_returns_404(client: AsyncClient, docto
     assert resp_patch.status_code == 404
 
 async def test_staff_cannot_delete(client: AsyncClient, doctor_auth_headers: dict, staff_auth_headers: dict):
-    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "pass", "role": "STAFF"}, headers=doctor_auth_headers)
+    resp = await client.post("/api/v1/users", json={"email": f"u_{uuid.uuid4().hex[:8]}@test.com", "password": "password123", "role": "STAFF"}, headers=doctor_auth_headers)
     user_id = resp.json()["id"]
     
     resp_del = await client.delete(f"/api/v1/users/{user_id}", headers=staff_auth_headers)

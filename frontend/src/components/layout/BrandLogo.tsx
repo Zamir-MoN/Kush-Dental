@@ -21,7 +21,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     : 'w-9 h-9 sm:w-10 sm:h-10';
   
   return (
-    <Link to="/" className={`flex items-center gap-2.5 sm:gap-3 group cursor-pointer select-none ${className}`}>
+    <Link to="/" aria-label="Kush Dental Clinic - Home" className={`flex items-center gap-2.5 sm:gap-3 group cursor-pointer select-none ${className}`}>
       {/* Official Dental Tooth Mark - Pure Vector Logo, No Container/Layout Box */}
       <div className="relative shrink-0 flex items-center justify-center">
         <AnimatedLogo 
@@ -44,7 +44,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           <span 
             className={`font-serif font-normal italic ${
               size === 'sm' ? 'text-[11px]' : size === 'lg' ? 'text-lg' : 'text-xs sm:text-sm'
-            } text-[#DCA51B]`}
+            } ${isDark ? 'text-[#DCA51B]' : 'text-[#8C5D00]'}`}
           >
             Clinic
           </span>
@@ -52,7 +52,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <span 
           className={`font-sans font-medium tracking-[0.16em] sm:tracking-[0.2em] uppercase leading-tight ${
             size === 'sm' ? 'text-[6.5px]' : size === 'lg' ? 'text-[9.5px]' : 'text-[7px] sm:text-[8px]'
-          } ${isDark ? 'text-zinc-400' : 'text-[#6E6961]'} mt-0.5`}
+          } ${isDark ? 'text-zinc-400' : 'text-zinc-600'} mt-0.5`}
         >
           Precision Dentistry
         </span>

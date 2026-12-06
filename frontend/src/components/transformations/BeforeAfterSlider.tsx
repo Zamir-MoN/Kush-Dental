@@ -8,23 +8,23 @@ import { Link } from 'react-router-dom';
 const suiteImages = [
   {
     title: "Reception & Welcome Lounge",
-    image: "/images/gallery/suite-1.jpg"
+    image: "/images/gallery/suite-1.webp"
   },
   {
     title: "3D Digital Treatment Suite",
-    image: "/images/gallery/suite-2.jpg"
+    image: "/images/gallery/suite-2.webp"
   },
   {
     title: "Patient Lounge & Consultation",
-    image: "/images/gallery/suite-3.jpg"
+    image: "/images/gallery/suite-3.webp"
   },
   {
     title: "Precision Diagnostic Instruments",
-    image: "/images/gallery/suite-4.jpg"
+    image: "/images/gallery/suite-4.webp"
   },
   {
     title: "Private Operatory Suites Corridor",
-    image: "/images/gallery/suite-5.jpg"
+    image: "/images/gallery/suite-5.webp"
   }
 ];
 
@@ -34,20 +34,26 @@ const transformations = [
   {
     title: "Porcelain Veneer Smile Makeover",
     subtitle: "Discoloration & alignment corrected",
-    before: "/images/transformations/case1-before.jpg",
-    after: "/images/transformations/case1-after.jpg"
+    before: "/images/transformations/case1-before.webp",
+    after: "/images/transformations/case1-after.webp"
   },
   {
     title: "Laser Whitening & Alignment",
     subtitle: "Deep stain removal & space closure",
-    before: "/images/transformations/case2-before.jpg",
-    after: "/images/transformations/case2-after.jpg"
+    before: "/images/transformations/case2-before.webp",
+    after: "/images/transformations/case2-after.webp"
   },
   {
     title: "Cosmetic Edge Bonding & Veneers",
     subtitle: "Worn edge & enamel repair",
-    before: "/images/transformations/case3-before.jpg",
-    after: "/images/transformations/case3-after.jpg"
+    before: "/images/transformations/case3-before.webp",
+    after: "/images/transformations/case3-after.webp"
+  },
+  {
+    title: "Full Mouth Rehabilitation",
+    subtitle: "Crowns, implants & structural restoration",
+    before: "/images/transformations/case4-before.webp",
+    after: "/images/transformations/case4-after.webp"
   }
 ];
 
@@ -95,7 +101,7 @@ const Slider = ({ before, after, title, subtitle }: { before: string, after: str
   };
 
   return (
-    <div className="reveal-up luxury-card rounded-3xl p-3.5 sm:p-4 flex flex-col justify-between group cursor-default">
+    <div className="reveal-up luxury-card rounded-2xl sm:rounded-3xl p-2 sm:p-4 flex flex-col justify-start h-full group cursor-default">
       <div 
         ref={containerRef}
         role="slider"
@@ -110,12 +116,12 @@ const Slider = ({ before, after, title, subtitle }: { before: string, after: str
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         style={{ touchAction: 'none' }}
-        className="relative aspect-[16/10.5] w-full rounded-2xl overflow-hidden select-none bg-[#FAF7F2] mb-3 sm:mb-4 shadow-inner border border-[#E8E2D5] cursor-ew-resize focus:outline-none focus:ring-2 focus:ring-[#DCA51B]"
+        className="relative aspect-[16/10.5] w-full rounded-xl sm:rounded-2xl overflow-hidden select-none bg-[#FAF7F2] mb-2 sm:mb-4 shadow-inner border border-[#E8E2D5] cursor-ew-resize focus:outline-none focus:ring-2 focus:ring-[#DCA51B]"
       >
         {/* Before Image (Base Layer - Left side visible) */}
         <img 
           src={before} 
-          alt="Before Treatment" 
+          alt={`Before treatment clinical view - ${title}`} 
           draggable={false}
           loading="lazy"
           decoding="async"
@@ -129,7 +135,7 @@ const Slider = ({ before, after, title, subtitle }: { before: string, after: str
         >
           <img 
             src={after} 
-            alt="After Treatment" 
+            alt={`After treatment clinical result - ${title}`} 
             draggable={false}
             loading="lazy"
             decoding="async"
@@ -152,19 +158,19 @@ const Slider = ({ before, after, title, subtitle }: { before: string, after: str
         </div>
 
         {/* Before / After Badges */}
-        <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 backdrop-blur-md text-[9px] font-sans font-bold text-white uppercase tracking-wider pointer-events-none shadow-sm">
+        <span className="absolute bottom-1.5 left-1.5 sm:bottom-2.5 sm:left-2.5 px-1.5 sm:px-2 py-0.5 rounded bg-black/70 backdrop-blur-md text-[8px] sm:text-[9px] font-sans font-bold text-white uppercase tracking-wider pointer-events-none shadow-sm">
           Before
         </span>
-        <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#DCA51B] text-[9px] font-sans font-bold text-[#141518] uppercase tracking-wider pointer-events-none shadow-sm">
+        <span className="absolute bottom-1.5 right-1.5 sm:bottom-2.5 sm:right-2.5 px-1.5 sm:px-2 py-0.5 rounded bg-[#DCA51B] text-[8px] sm:text-[9px] font-sans font-bold text-[#141518] uppercase tracking-wider pointer-events-none shadow-sm">
           After
         </span>
       </div>
 
-      <div className="px-1 pb-0.5">
-        <h3 className="font-serif font-bold text-base sm:text-lg text-zinc-900 mb-0.5 group-hover:text-[#DCA51B] transition-colors leading-snug">
+      <div className="px-0.5 sm:px-1 pb-0.5">
+        <h3 className="font-serif font-bold text-xs sm:text-lg text-zinc-900 mb-0.5 group-hover:text-[#DCA51B] transition-colors leading-snug">
           {title}
         </h3>
-        <p className="text-zinc-500 text-xs font-sans font-light leading-relaxed">
+        <p className="text-zinc-500 text-[11px] sm:text-xs font-sans font-light leading-snug sm:leading-relaxed">
           {subtitle}
         </p>
       </div>
@@ -238,7 +244,7 @@ export const BeforeAfterSlider = () => {
           </p>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6">
           {transformations.map((transform, i) => (
             <Slider 
               key={i} 
@@ -249,6 +255,11 @@ export const BeforeAfterSlider = () => {
             />
           ))}
         </div>
+
+        {/* Clinical Transformation Disclaimer */}
+        <p className="text-center text-[11px] sm:text-xs text-zinc-500 font-sans mt-4 max-w-2xl mx-auto italic">
+          * Real patient treatment results at Kush Dental Clinic. Individual anatomical responses, healing times, and aesthetic outcomes vary based on individual oral health.
+        </p>
 
         {/* Modern Suites Gallery Carousel */}
         <div className="relative mt-12 sm:mt-16 reveal-up">
@@ -265,7 +276,7 @@ export const BeforeAfterSlider = () => {
           {/* Suites Track */}
           <div
             ref={suitesScrollRef}
-            className="flex items-center gap-3.5 sm:gap-4 lg:gap-5 overflow-x-auto no-scrollbar scroll-smooth py-2 px-1"
+            className="flex items-center gap-3.5 sm:gap-4 lg:gap-5 overflow-x-auto no-scrollbar scroll-smooth pt-3 pb-7 px-2 -mt-1 -mb-5"
           >
             {carouselSuites.map((suite, idx) => {
               const realIndex = idx % suiteImages.length;
@@ -288,6 +299,9 @@ export const BeforeAfterSlider = () => {
                     src={suite.image}
                     alt={suite.title}
                     loading="lazy"
+                    decoding="async"
+                    width="600"
+                    height="350"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out pointer-events-none"
                   />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors duration-300 flex items-center justify-center">
@@ -369,6 +383,8 @@ export const BeforeAfterSlider = () => {
                   <img
                     src={suiteImages[activePopupIndex].image}
                     alt={suiteImages[activePopupIndex].title}
+                    loading="eager"
+                    decoding="async"
                     className="w-full h-full max-h-[72vh] object-contain rounded-xl transition-all duration-300"
                   />
 

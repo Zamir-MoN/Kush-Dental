@@ -7,8 +7,8 @@ from app.db.session import get_db
 from app.schemas.user import UserResponse, UserCreate, UserUpdate, UserListResponse
 from app.repositories import user_repo
 from app.models import Role, User
-from app.api.dependencies import require_roles, verify_csrf_token
-from app.utils.security import get_password_hash
+from app.api.dependencies import require_roles, verify_csrf_token, require_manual_delete_enabled
+from app.services import user_service
 
 router = APIRouter()
 
@@ -51,16 +51,7 @@ async def create_user(
     current_user: User = Depends(require_roles([Role.DOCTOR])), # Only DOCTOR
     db: AsyncSession = Depends(get_db)
 ):
-    try:
-        hashed_password = get_password_hash(user_in.password)
-        user = await user_repo.create(db, user_in, hashed_password)
-        await db.commit()
-        return user
-    except Exception as e:
-        await db.rollback()
-        raise e
-
-from app.services import user_service
+    return await user_service.create_user(db, user_in, current_user.id)
 
 @router.patch("/{user_id}", response_model=UserResponse, dependencies=[Depends(verify_csrf_token)])
 async def update_user(

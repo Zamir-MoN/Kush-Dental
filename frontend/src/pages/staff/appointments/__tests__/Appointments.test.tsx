@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Appointments } from '../../Appointments';
 import * as apiClientModule from '../../../../lib/apiClient';
@@ -53,9 +53,11 @@ describe('Appointments Portal', () => {
     expect(screen.getByText(/Loading/i)).toBeInTheDocument();
     
     await waitFor(() => {
-      expect(screen.getByText('Cleaning')).toBeInTheDocument();
+      const table = document.querySelector('table');
+      expect(table).toBeInTheDocument();
+      expect(within(table!).getByText('Cleaning')).toBeInTheDocument();
+      expect(within(table!).getByText('CONFIRMED')).toBeInTheDocument();
     });
-    expect(screen.getByText('CONFIRMED')).toBeInTheDocument();
   });
 
   it('submits date filters correctly', async () => {
@@ -66,13 +68,13 @@ describe('Appointments Portal', () => {
     });
     renderComponent('/staff/appointments');
     
-    // Using simple query selectors since there are two date inputs
+    // Using query selector for the appointment date input
     const inputs = document.querySelectorAll('input[type="date"]');
     
     fireEvent.change(inputs[0], { target: { value: '2025-01-01' } });
     
     await waitFor(() => {
-      expect(apiClientModule.apiClient).toHaveBeenCalledWith(expect.stringContaining('startDate=2025-01-01T00%3A00%3A00.000Z'));
+      expect(apiClientModule.apiClient).toHaveBeenCalledWith(expect.stringContaining('startDate=2024-12-31T18%3A30%3A00.000Z'));
     });
   });
 
@@ -96,13 +98,19 @@ describe('Appointments Portal', () => {
 
     fireEvent.click(screen.getByText('John Doe'));
 
-    // Fill form
-    const startsAt = document.querySelectorAll('input[type="datetime-local"]')[0];
-    const endsAt = document.querySelectorAll('input[type="datetime-local"]')[1];
+    // Verify both Custom Start Time and Custom End Time are removed
+    const dateInputs = document.querySelectorAll('input[type="datetime-local"]');
+    expect(dateInputs.length).toBe(0);
+    expect(screen.queryByText(/Custom Start Time/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Custom End Time/i)).not.toBeInTheDocument();
+
+    // Select Available Time Slot
+    const slotBtns = screen.getAllByRole('button');
+    const availableSlot = slotBtns.find(b => b.textContent?.includes('AVAILABLE') && !b.hasAttribute('disabled'));
+    expect(availableSlot).toBeDefined();
+    fireEvent.click(availableSlot!);
+
     const treatmentInput = screen.getByPlaceholderText('e.g. Checkup');
-    
-    fireEvent.change(startsAt, { target: { value: '2025-01-01T10:00' } });
-    fireEvent.change(endsAt, { target: { value: '2025-01-01T11:00' } });
     fireEvent.change(treatmentInput, { target: { value: 'Cleaning' } });
     
     const submitBtn = screen.getByText('Save Appointment');
@@ -193,12 +201,12 @@ describe('Appointments Portal', () => {
 
     fireEvent.click(screen.getByText('John Doe'));
 
-    const startsAt = document.querySelectorAll('input[type="datetime-local"]')[0];
-    const endsAt = document.querySelectorAll('input[type="datetime-local"]')[1];
-    const treatmentInput = screen.getByPlaceholderText('e.g. Checkup');
+    const slotBtns = screen.getAllByRole('button');
+    const availableSlot = slotBtns.find(b => b.textContent?.includes('AVAILABLE') && !b.hasAttribute('disabled'));
+    expect(availableSlot).toBeDefined();
+    fireEvent.click(availableSlot!);
 
-    fireEvent.change(startsAt, { target: { value: '2025-01-01T10:00' } });
-    fireEvent.change(endsAt, { target: { value: '2025-01-01T11:00' } });
+    const treatmentInput = screen.getByPlaceholderText('e.g. Checkup');
     fireEvent.change(treatmentInput, { target: { value: 'Cleaning' } });
     
     fireEvent.click(screen.getByText('Save Appointment'));

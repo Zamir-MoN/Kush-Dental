@@ -2,17 +2,34 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
-from app.models import AppointmentStatus
+from app.models import AppointmentStatus, AppointmentCategory
+
+class AppointmentSummaryResponse(BaseModel):
+    id: UUID
+    startsAt: datetime
+    endsAt: Optional[datetime] = None
+    treatment: str
+    status: AppointmentStatus
+    category: AppointmentCategory = AppointmentCategory.GENERAL
+    doctorId: Optional[UUID] = None
+    parentAppointmentId: Optional[UUID] = None
+    followUpNotes: Optional[str] = None
+    createdAt: datetime
+    
+    model_config = ConfigDict(from_attributes=True)
 
 class AppointmentBase(BaseModel):
     patientId: Optional[UUID] = None
     doctorId: Optional[UUID] = None
     treatment: str = Field(..., max_length=200)
+    category: AppointmentCategory = AppointmentCategory.GENERAL
+    parentAppointmentId: Optional[UUID] = None
+    followUpNotes: Optional[str] = None
     guestName: Optional[str] = None
     guestPhone: Optional[str] = None
     guestEmail: Optional[str] = None
     startsAt: datetime
-    endsAt: datetime
+    endsAt: Optional[datetime] = None
 
 class ManualPatientCreate(BaseModel):
     fullName: str = Field(..., min_length=1, max_length=100)
@@ -21,8 +38,17 @@ class ManualPatientCreate(BaseModel):
 
 class AppointmentCreate(AppointmentBase):
     patient: Optional[ManualPatientCreate] = None
+    contactId: Optional[UUID] = None
     model_config = ConfigDict(extra="forbid")
     pass
+
+class FollowUpCreate(BaseModel):
+    startsAt: datetime
+    endsAt: Optional[datetime] = None
+    treatment: str = Field(..., max_length=200)
+    doctorId: Optional[UUID] = None
+    notes: Optional[str] = Field(None, max_length=5000)
+    model_config = ConfigDict(extra="forbid")
 
 class AppointmentNoteCreate(BaseModel):
     note: str = Field(..., min_length=1, max_length=5000)
@@ -51,6 +77,8 @@ class AppointmentResponse(AppointmentBase):
     createdAt: datetime
     updatedAt: datetime
     patient: Optional['PatientLookupResponse'] = None
+    parentAppointment: Optional[AppointmentSummaryResponse] = None
+    followUps: List[AppointmentSummaryResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -71,7 +99,7 @@ class AppointmentUpdate(BaseModel):
 
 class PatientLookupResponse(BaseModel):
     id: UUID
-    displayId: str
+    displayId: Optional[str] = None
     fullName: str
     phone: str
     email: Optional[str] = None
@@ -94,3 +122,11 @@ class AppointmentListResponse(BaseModel):
     effectiveStartDateStr: Optional[str] = None
     effectiveEndDateStr: Optional[str] = None
 
+class AppointmentConvertRequest(BaseModel):
+    confirmExistingFamily: bool = False
+    confirmAddToFamily: bool = False
+    familyId: Optional[UUID] = None
+
+    @property
+    def is_confirmed(self) -> bool:
+        return bool(self.confirmExistingFamily or self.confirmAddToFamily)

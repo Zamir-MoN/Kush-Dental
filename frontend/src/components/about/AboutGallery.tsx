@@ -130,7 +130,7 @@ const DynamicGalleryCard: React.FC<DynamicGalleryCardProps> = ({
       onClick={() => onOpenLightbox(idx, currentIdx)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`group relative rounded-3xl overflow-hidden border border-[#E8E2D5] bg-[#141518] shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer flex flex-col justify-end min-h-[260px] sm:min-h-[320px] ${isLarge}`}
+      className={`group relative rounded-2xl sm:rounded-3xl overflow-hidden border border-[#E8E2D5] bg-[#141518] shadow-sm hover:shadow-2xl transition-all duration-500 cursor-pointer flex flex-col justify-end min-h-[165px] sm:min-h-[300px] ${isLarge}`}
     >
       {/* Dynamic Background Images with Smooth Crossfade & Ken Burns Scale */}
       <div className="absolute inset-0 overflow-hidden bg-[#141518]">
@@ -139,6 +139,10 @@ const DynamicGalleryCard: React.FC<DynamicGalleryCardProps> = ({
             key={imgSrc}
             src={imgSrc}
             alt={`${item.title} - View ${imgIdx + 1}`}
+            loading="lazy"
+            decoding="async"
+            width="600"
+            height="400"
             className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-out ${
               imgIdx === currentIdx
                 ? 'opacity-100 scale-100'
@@ -177,19 +181,19 @@ const DynamicGalleryCard: React.FC<DynamicGalleryCardProps> = ({
       )}
 
       {/* Bottom Content Title & View Indicators */}
-      <div className="relative z-10 p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h3 className="font-serif font-bold text-lg sm:text-xl text-white group-hover:text-[#DCA51B] transition-colors leading-snug">
+      <div className="relative z-10 p-3 sm:p-6 text-white flex flex-col sm:flex-row sm:items-end justify-between gap-1.5 sm:gap-3">
+        <div className="min-w-0">
+          <h3 className="font-serif font-bold text-sm sm:text-xl text-white group-hover:text-[#DCA51B] transition-colors leading-snug line-clamp-1">
             {item.title}
           </h3>
-          <p className="text-zinc-300 text-xs font-sans font-light mt-1 max-w-sm line-clamp-1">
+          <p className="hidden sm:block text-zinc-300 text-xs font-sans font-light mt-1 max-w-sm line-clamp-1">
             {item.description}
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0">
           {images.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-black/60 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/10">
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-black/60 backdrop-blur-md px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-full border border-white/10">
               {images.map((_, i) => (
                 <button
                   key={i}
@@ -197,10 +201,10 @@ const DynamicGalleryCard: React.FC<DynamicGalleryCardProps> = ({
                     e.stopPropagation();
                     setCurrentIdx(i);
                   }}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  className={`h-1 sm:h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     i === currentIdx
-                      ? 'w-5 bg-[#DCA51B]'
-                      : 'w-1.5 bg-white/40 hover:bg-white/70'
+                      ? 'w-3.5 sm:w-5 bg-[#DCA51B]'
+                      : 'w-1 sm:w-1.5 bg-white/40 hover:bg-white/70'
                   }`}
                   aria-label={`View photo ${i + 1}`}
                 />
@@ -208,7 +212,7 @@ const DynamicGalleryCard: React.FC<DynamicGalleryCardProps> = ({
             </div>
           )}
 
-          <span className="text-xs font-sans text-zinc-300 group-hover:text-white flex items-center gap-1 transition-colors">
+          <span className="text-[10.5px] sm:text-xs font-sans text-zinc-300 group-hover:text-white flex items-center gap-1 transition-colors">
             <span>Explore</span>
           </span>
         </div>
@@ -279,7 +283,7 @@ export const AboutGallery: React.FC = () => {
         {/* Header Section */}
         <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12 reveal-up">
           <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-zinc-900 leading-tight mb-3">
-            Our Modern <span className="italic font-normal text-[#DCA51B]">Suites</span>.
+            Our Modern <span className="italic font-normal text-[#8C5D00]">Suites</span>.
           </h2>
 
           <p className="font-sans text-sm sm:text-base text-zinc-600 font-light">
@@ -288,9 +292,8 @@ export const AboutGallery: React.FC = () => {
         </div>
 
         {/* Interactive Category Filter Pills */}
-        <div className="w-full overflow-x-auto pb-4 mb-8 sm:mb-12 no-scrollbar reveal-up">
-          <div className="flex sm:justify-center px-4">
-            <div className="inline-flex items-center p-1.5 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs w-max">
+        <div className="flex justify-center mb-6 sm:mb-12 reveal-up">
+          <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-1.5 p-1.5 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs">
             {categories.map((category) => {
               const isActive = activeCategory === category;
               const count = category === 'View All' 
@@ -301,7 +304,7 @@ export const AboutGallery: React.FC = () => {
                 <button
                   key={category}
                   onClick={() => setActiveCategory(category)}
-                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold font-sans transition-all duration-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold font-sans transition-all duration-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'bg-[#141518] text-white shadow-md'
                       : 'text-zinc-600 hover:text-zinc-900 hover:bg-[#FAF7F2]'
@@ -318,7 +321,6 @@ export const AboutGallery: React.FC = () => {
             })}
           </div>
         </div>
-      </div>
 
       {/* Bento / Responsive Gallery Grid */}
         <AnimatePresence mode="wait">
@@ -328,21 +330,50 @@ export const AboutGallery: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-stretch"
           >
-            {filteredItems.map((item, idx) => {
-              const isLarge = activeCategory === 'View All' && item.span ? item.span : 'md:col-span-6 lg:col-span-4';
-
-              return (
+            {/* Mobile Layout: 1 featured card in row 1, then 2-up swipeable carousel in row 2 */}
+            <div className="md:hidden space-y-3">
+              {filteredItems[0] && (
                 <DynamicGalleryCard
-                  key={item.id}
-                  item={item}
-                  idx={idx}
-                  isLarge={isLarge}
+                  key={filteredItems[0].id}
+                  item={filteredItems[0]}
+                  idx={0}
+                  isLarge="min-h-[200px]"
                   onOpenLightbox={handleOpenLightbox}
                 />
-              );
-            })}
+              )}
+
+              {filteredItems.length > 1 && (
+                <div className="flex items-stretch overflow-x-auto snap-x snap-mandatory gap-3 pb-2 no-scrollbar">
+                  {filteredItems.slice(1).map((item, sIdx) => (
+                    <DynamicGalleryCard
+                      key={item.id}
+                      item={item}
+                      idx={sIdx + 1}
+                      isLarge="shrink-0 w-[calc(50%-6px)] snap-start min-h-[165px]"
+                      onOpenLightbox={handleOpenLightbox}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Desktop/Tablet Layout: 12-column Bento Grid */}
+            <div className="hidden md:grid md:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+              {filteredItems.map((item, idx) => {
+                const isLarge = activeCategory === 'View All' && item.span ? item.span : 'md:col-span-6 lg:col-span-4';
+
+                return (
+                  <DynamicGalleryCard
+                    key={item.id}
+                    item={item}
+                    idx={idx}
+                    isLarge={isLarge}
+                    onOpenLightbox={handleOpenLightbox}
+                  />
+                );
+              })}
+            </div>
           </motion.div>
         </AnimatePresence>
 
@@ -385,6 +416,8 @@ export const AboutGallery: React.FC = () => {
                   <img 
                     src={activeLightboxItem.images?.[lightboxPhotoIndex] || activeLightboxItem.image} 
                     alt={activeLightboxItem.title} 
+                    loading="eager"
+                    decoding="async"
                     className="w-full h-full object-cover transition-all duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none" />
@@ -413,7 +446,7 @@ export const AboutGallery: React.FC = () => {
                 {/* Right: Room Specifications & Highlights */}
                 <div data-lenis-prevent className="lg:w-[38%] p-6 sm:p-8 flex flex-col justify-between overflow-y-auto custom-scrollbar overscroll-contain bg-white">
                   <div>
-                    <span className="inline-block px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-[#DCA51B] text-xs font-bold uppercase tracking-wider font-sans mb-3">
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-[#8C5D00] text-xs font-bold uppercase tracking-wider font-sans mb-3">
                       {activeLightboxItem.category}
                     </span>
 

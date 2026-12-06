@@ -2,7 +2,21 @@ import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { Calendar, Clock, Eye, AlertCircle, Plus, CheckCircle } from 'lucide-react';
 import { apiClient } from '../../../lib/apiClient';
-import { formatDate, formatTime } from '../../../lib/formatters';
+import { formatDate, formatTime, getClinicTodayDateStr, getDayBoundariesUtc, normalizeClinicDate } from '../../../lib/formatters';
+import { CustomSelect } from '../../../components/ui/CustomSelect';
+import { ContactList } from '../contacts/ContactList';
+
+const TABS = [
+  { id: 'all', label: 'All Appointments' },
+  { id: 'urgent-requests', label: 'Pending Requests' },
+];
+
+const CATEGORY_OPTIONS = [
+  { value: 'ALL', label: 'All Categories' },
+  { value: 'GENERAL', label: 'General' },
+  { value: 'FOLLOW_UP', label: 'Follow-up' },
+  { value: 'URGENT_VISIT', label: 'Urgent Visit' },
+];
 
 interface AppointmentListProps {
   isDoctor: boolean;
@@ -15,9 +29,6 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
   const [error, setError] = useState<string | null>(null);
   
   const [total, setTotal] = useState(0);
-  
-  const [effectiveStartDate, setEffectiveStartDate] = useState('');
-  const [effectiveEndDate, setEffectiveEndDate] = useState('');
   
   const [skip, setSkip] = useState(0);
   const limit = 20;
@@ -32,28 +43,167 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
     }
   }, [location]);
   
-  // Filters from URL
-  const startDate = searchParams.get('startDate') || '';
-  const endDate = searchParams.get('endDate') || '';
+  // Filters from URL: prefer 'date', fallback to legacy 'startDate' / 'endDate'
+  const rawDateParam = searchParams.get('date') || searchParams.get('startDate') || searchParams.get('endDate') || '';
+  const isAllTime = rawDateParam.toLowerCase() === 'all';
+  const dateParam = !isAllTime && rawDateParam ? normalizeClinicDate(rawDateParam) : '';
+  const dateFilterType: 'ALL_TIME' | 'SPECIFIC_DATE' = isAllTime ? 'ALL_TIME' : 'SPECIFIC_DATE';
+  const selectedDate = dateParam || getClinicTodayDateStr();
   const doctorId = searchParams.get('doctorId') || '';
   const statusFilter = searchParams.get('status') || 'ALL';
+  const rawTab = searchParams.get('tab');
+  const rawCategory = searchParams.get('category');
+
+  // Support legacy category tabs in URL (?tab=general, ?tab=follow-ups, ?tab=urgent-visits)
+  const legacyCategoryFromTab = 
+    rawTab === 'follow-ups' ? 'FOLLOW_UP' :
+    rawTab === 'urgent-visits' ? 'URGENT_VISIT' :
+    rawTab === 'general' ? 'GENERAL' :
+    null;
+
+  const categoryFilter = rawCategory || legacyCategoryFromTab || 'ALL';
+  const currentTab = rawTab === 'urgent-requests' ? 'urgent-requests' : 'all';
+
+  const handleTabChange = (tabId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (tabId === 'all') {
+        next.delete('tab');
+      } else {
+        next.set('tab', tabId);
+      }
+      return next;
+    }, { replace: false });
+    setSkip(0);
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const tabElements = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    );
+    if (!tabElements.length) return;
+
+    const currentIndex = tabElements.indexOf(document.activeElement as HTMLButtonElement);
+    if (currentIndex === -1) return;
+
+    let targetIndex = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      targetIndex = (currentIndex + 1) % tabElements.length;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      targetIndex = (currentIndex - 1 + tabElements.length) % tabElements.length;
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      targetIndex = 0;
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      targetIndex = tabElements.length - 1;
+    }
+
+    if (targetIndex >= 0 && targetIndex < tabElements.length) {
+      tabElements[targetIndex].focus();
+      handleTabChange(TABS[targetIndex].id);
+    }
+  };
+
+  const handleDateRadioKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const radioElements = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+    );
+    if (!radioElements.length) return;
+
+    const currentIndex = radioElements.indexOf(document.activeElement as HTMLButtonElement);
+    if (currentIndex === -1) return;
+
+    let targetIndex = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      targetIndex = (currentIndex + 1) % radioElements.length;
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      targetIndex = (currentIndex - 1 + radioElements.length) % radioElements.length;
+    }
+
+    if (targetIndex >= 0 && targetIndex < radioElements.length) {
+      radioElements[targetIndex].focus();
+      radioElements[targetIndex].click();
+    }
+  };
+
+  const getCategoryBadge = (category?: string) => {
+    switch (category) {
+      case 'URGENT_VISIT':
+        return {
+          label: 'Urgent Visit',
+          classes: 'bg-red-50 text-red-700 border-red-200'
+        };
+      case 'FOLLOW_UP':
+        return {
+          label: 'Follow-up',
+          classes: 'bg-purple-50 text-purple-700 border-purple-200'
+        };
+      case 'GENERAL':
+      default:
+        return {
+          label: 'General',
+          classes: 'bg-blue-50 text-blue-700 border-blue-200'
+        };
+    }
+  };
+
+  const handleSelectAllTime = () => {
+    if (dateFilterType === 'ALL_TIME') {
+      return;
+    }
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set('date', 'all');
+      next.delete('startDate');
+      next.delete('endDate');
+      return next;
+    }, { replace: false });
+    setSkip(0);
+  };
+
+  const handleSelectSpecificDate = (newDate?: string) => {
+    const targetDate = newDate || selectedDate;
+    if (dateFilterType === 'SPECIFIC_DATE' && targetDate === dateParam) {
+      return;
+    }
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('startDate');
+      next.delete('endDate');
+      next.set('date', targetDate);
+      return next;
+    }, { replace: false });
+    setSkip(0);
+  };
 
   const handleFilterChange = (key: string, value: string) => {
-    setSearchParams(prev => {
-      // If we are changing a non-date filter and dates are implicit, make them explicit
-      // so we don't accidentally auto-snap to a different date when the query broadens.
-      if (key !== 'startDate' && key !== 'endDate') {
-        if (!prev.has('startDate') && effectiveStartDate) {
-          prev.set('startDate', effectiveStartDate);
-        }
-        if (!prev.has('endDate') && effectiveEndDate) {
-          prev.set('endDate', effectiveEndDate);
-        }
+    if (key === 'date') {
+      if (!value || value.toLowerCase() === 'all') {
+        handleSelectAllTime();
+      } else {
+        handleSelectSpecificDate(value);
       }
+      return;
+    }
 
-      if (value && value !== 'ALL') prev.set(key, value);
-      else prev.delete(key);
-      return prev;
+    // For secondary filters (doctorId, category, status)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (value && value !== 'ALL') {
+        next.set(key, value);
+      } else {
+        next.delete(key);
+      }
+      // If category was changed and a legacy tab param was in URL, clean up the legacy tab param
+      if (key === 'category' && next.get('tab') && next.get('tab') !== 'urgent-requests') {
+        next.delete('tab');
+      }
+      return next;
     }, { replace: true });
     setSkip(0);
   };
@@ -80,23 +230,14 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
       const query = new URLSearchParams({
         skip: skip.toString(),
         limit: limit.toString(),
+        orderDesc: 'true',
       });
       
-      if (startDate) {
-        // Convert to UTC ISO string if it's a valid date
-        const start = new Date(startDate);
-        if (!isNaN(start.getTime())) {
-          query.append('startDate', start.toISOString());
-        }
-      }
-      
-      if (endDate) {
-        const end = new Date(endDate);
-        if (!isNaN(end.getTime())) {
-          // Push to end of day
-          end.setHours(23, 59, 59, 999);
-          query.append('endDate', end.toISOString());
-        }
+      if (dateFilterType === 'SPECIFIC_DATE') {
+        const targetDate = dateParam || selectedDate;
+        const { startIso, endIso } = getDayBoundariesUtc(targetDate);
+        query.append('startDate', startIso);
+        query.append('endDate', endIso);
       }
       
       if (doctorId) {
@@ -105,18 +246,13 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
       if (statusFilter && statusFilter !== 'ALL') {
         query.append('status', statusFilter);
       }
+      if (categoryFilter && categoryFilter !== 'ALL') {
+        query.append('category', categoryFilter);
+      }
 
       const data = await apiClient<any>(`/api/v1/appointments?${query.toString()}`);
       setAppointments(data.data);
       setTotal(data.total);
-      
-      if (!startDate && !endDate) {
-        setEffectiveStartDate(data.effectiveStartDateStr || '');
-        setEffectiveEndDate(data.effectiveEndDateStr || '');
-      } else {
-        setEffectiveStartDate('');
-        setEffectiveEndDate('');
-      }
     } catch (err: any) {
       setError(err.details?.detail || err.message || 'Failed to load appointments');
     } finally {
@@ -125,8 +261,12 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
   };
 
   useEffect(() => {
+    if (currentTab === 'urgent-requests') {
+      setLoading(false);
+      return;
+    }
     fetchAppointments();
-  }, [skip, startDate, endDate, doctorId, statusFilter]);
+  }, [skip, dateFilterType, dateParam, doctorId, statusFilter, categoryFilter, currentTab]);
 
   const filteredAppointments = appointments;
 
@@ -164,52 +304,145 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
         </Link>
       </div>
 
-      <div className="bg-white p-3.5 sm:p-5 rounded-2xl shadow-xs border border-[#E8E2D5] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* Category Navigation Tabs */}
+      <div 
+        role="tablist"
+        aria-label="Appointment Navigation"
+        onKeyDown={handleTabKeyDown}
+        className="flex border-b border-[#E8E2D5] space-x-1 sm:space-x-2 overflow-x-auto pb-px"
+      >
+        {TABS.map((tab) => {
+          const isActive = currentTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              tabIndex={isActive ? 0 : -1}
+              data-testid={`appointment-tab-${tab.id}`}
+              onClick={() => handleTabChange(tab.id)}
+              className={`px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl transition-all whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DCA51B] ${
+                isActive
+                  ? 'bg-white text-zinc-900 border-t-2 border-l border-r border-[#E8E2D5] border-t-[#DCA51B] -mb-px shadow-xs'
+                  : 'text-zinc-500 hover:text-zinc-800 hover:bg-[#FAF7F2]/60'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {currentTab === 'urgent-requests' ? (
+        <ContactList isUrgentQueue={true} hideHeader={true} />
+      ) : (
+        <>
+          <div className="bg-white p-3.5 sm:p-5 rounded-2xl shadow-xs border border-[#E8E2D5] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div>
-          <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Start Date</label>
-          <input
-            type="date"
-            value={startDate || effectiveStartDate}
-            onChange={(e) => handleFilterChange('startDate', e.target.value)}
-            className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] transition-all"
-          />
+          <label id="appointment-date-label" className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Appointment Date</label>
+          <div className="space-y-2">
+            <div 
+              role="radiogroup" 
+              aria-labelledby="appointment-date-label"
+              onKeyDown={handleDateRadioKeyDown}
+              className="inline-flex p-1 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl w-full text-xs font-medium"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={dateFilterType === 'ALL_TIME'}
+                data-testid="filter-all-time"
+                onClick={handleSelectAllTime}
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  dateFilterType === 'ALL_TIME'
+                    ? 'bg-white text-zinc-900 font-bold shadow-xs border border-[#E2DACB]'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                All Time
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={dateFilterType === 'SPECIFIC_DATE'}
+                data-testid="filter-specific-date"
+                onClick={() => handleSelectSpecificDate()}
+                className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
+                  dateFilterType === 'SPECIFIC_DATE'
+                    ? 'bg-white text-zinc-900 font-bold shadow-xs border border-[#E2DACB]'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                Specific Date
+              </button>
+            </div>
+            {dateFilterType === 'SPECIFIC_DATE' ? (
+              <div className="relative animate-in fade-in duration-150">
+                <input
+                  id="appointment-date-filter"
+                  aria-label="Appointment Date"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => handleSelectSpecificDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] transition-all"
+                />
+              </div>
+            ) : (
+              <div className="px-3 py-1.5 bg-[#FAF7F2]/60 border border-dashed border-[#E2DACB] rounded-xl text-[11px] text-zinc-500 flex items-center justify-between">
+                <span>All dates included</span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSpecificDate()}
+                  className="text-[#8C6B14] hover:text-[#B8871B] font-semibold cursor-pointer underline"
+                >
+                  Pick date
+                </button>
+              </div>
+            )}
+          </div>
         </div>
         <div>
-          <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">End Date</label>
-          <input
-            type="date"
-            value={endDate || effectiveEndDate}
-            onChange={(e) => handleFilterChange('endDate', e.target.value)}
-            className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] transition-all"
-          />
-        </div>
-        <div>
-          <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Doctor Filter</label>
-          <select
+          <label htmlFor="doctor-filter" className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Doctor Filter</label>
+          <CustomSelect
+            id="doctor-filter"
             value={doctorId}
-            onChange={(e) => handleFilterChange('doctorId', e.target.value)}
-            className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] transition-all cursor-pointer font-medium"
-          >
-            <option value="">All Doctors</option>
-            {doctors.map(d => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
+            onChange={(val) => handleFilterChange('doctorId', val)}
+            className="w-full"
+            placeholder="All Doctors"
+            options={[
+              { value: '', label: 'All Doctors' },
+              ...doctors.map(d => ({ value: d.id, label: d.name }))
+            ]}
+          />
         </div>
         <div>
-          <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Status Filter</label>
-          <select
+          <label htmlFor="category-filter" className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Category Filter</label>
+          <CustomSelect
+            id="category-filter"
+            value={categoryFilter}
+            onChange={(val) => handleFilterChange('category', val)}
+            className="w-full"
+            placeholder="All Categories"
+            options={CATEGORY_OPTIONS}
+          />
+        </div>
+        <div>
+          <label htmlFor="status-filter" className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">Status Filter</label>
+          <CustomSelect
+            id="status-filter"
             value={statusFilter}
-            onChange={(e) => handleFilterChange('status', e.target.value)}
-            className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] transition-all cursor-pointer font-medium"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="REQUESTED">Requested</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="NO_SHOW">No Show</option>
-          </select>
+            onChange={(val) => handleFilterChange('status', val)}
+            className="w-full"
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'REQUESTED', label: 'Requested' },
+              { value: 'CONFIRMED', label: 'Confirmed' },
+              { value: 'CANCELLED', label: 'Cancelled' },
+              { value: 'COMPLETED', label: 'Completed' },
+              { value: 'NO_SHOW', label: 'No Show' },
+            ]}
+          />
         </div>
       </div>
 
@@ -263,7 +496,10 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold border ${getCategoryBadge(apt.category).classes}`}>
+                        {getCategoryBadge(apt.category).label}
+                      </span>
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider border ${getStatusColor(apt.status)}`}>
                         {apt.status}
                       </span>
@@ -315,6 +551,7 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
                 <tr>
                   <th className="px-4 sm:px-6 py-3.5 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Date & Time</th>
                   <th className="px-4 sm:px-6 py-3.5 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Patient & Doctor</th>
+                  <th className="px-4 sm:px-6 py-3.5 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Category</th>
                   <th className="px-4 sm:px-6 py-3.5 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Treatment</th>
                   <th className="px-4 sm:px-6 py-3.5 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Status</th>
                   <th className="px-4 sm:px-6 py-3.5 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Actions</th>
@@ -323,6 +560,7 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
               <tbody className="bg-white divide-y divide-[#E8E2D5]">
                 {filteredAppointments.map((apt) => {
                   const start = new Date(apt.startsAt);
+                  const categoryBadge = getCategoryBadge(apt.category);
                   return (
                     <tr key={apt.id} className="hover:bg-white/90 border-l-2 border-l-transparent hover:border-l-[#DC95FF] transition-all group">
                       <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
@@ -350,6 +588,11 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
                         <div className="text-xs text-zinc-500 mt-1">Doctor: {apt.doctorId ? <span className="text-[#7C3AED] font-medium">{apt.doctorId.substring(0, 8)}...</span> : 'Unassigned'}</div>
                       </td>
                       <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold border ${categoryBadge.classes}`}>
+                          {categoryBadge.label}
+                        </span>
+                      </td>
+                      <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-zinc-900">{apt.treatment}</div>
                       </td>
                       <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
@@ -371,7 +614,7 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
                 })}
                 {filteredAppointments.length === 0 && appointments.length > 0 && (
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-zinc-500 text-sm">
+                    <td colSpan={6} className="px-6 py-8 text-center text-zinc-500 text-sm">
                       No appointments match the current status filter.
                     </td>
                   </tr>
@@ -425,6 +668,8 @@ export const AppointmentList: React.FC<AppointmentListProps> = () => {
           </div>
         </div>
       )}
-    </div>
-  );
+    </>
+  )}
+</div>
+);
 };

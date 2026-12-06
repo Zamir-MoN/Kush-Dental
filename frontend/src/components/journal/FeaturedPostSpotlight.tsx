@@ -1,17 +1,26 @@
-import { ArrowUpRight, Calendar, Clock, Sparkles } from 'lucide-react';
+import React from 'react';
+import { Calendar, Clock, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BlogAuthorFooter } from './BlogAuthorFooter';
 
 interface FeaturedPostSpotlightProps {
   post: any;
+  cardRef?: React.Ref<HTMLDivElement>;
 }
 
-export const FeaturedPostSpotlight = ({ post }: FeaturedPostSpotlightProps) => {
+export const FeaturedPostSpotlight = ({ post, cardRef }: FeaturedPostSpotlightProps) => {
   return (
-    <div className="relative mb-6 sm:mb-8">
+    <div
+      ref={cardRef}
+      data-blog-post-id={post?.id != null ? String(post.id) : post?.slug}
+      data-article-slug={post?.slug}
+      data-testid="blog-article-card-featured"
+      className="relative mb-6 sm:mb-8 scroll-mt-28 sm:scroll-mt-32"
+    >
       {/* Decorative ambient background */}
-      <div className="absolute -inset-1 bg-gradient-to-r from-[#DCA51B]/15 via-transparent to-[#DCA51B]/10 rounded-3xl blur-md opacity-60 pointer-events-none" />
+      <div className="absolute -inset-1 bg-gradient-to-r from-[#DCA51B]/12 via-transparent to-[#DCA51B]/8 rounded-3xl blur-xl opacity-50 pointer-events-none" />
 
-      <div className="relative luxury-card rounded-2xl sm:rounded-3xl overflow-hidden shadow-md hover:shadow-lg transition-all duration-300 border border-[#E8E2D5]">
+      <div className="relative luxury-card rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_8px_28px_rgba(20,21,24,0.06)] hover:shadow-[0_18px_42px_rgba(220,165,27,0.12),0_6px_16px_rgba(20,21,24,0.05)] transition-all duration-300 border border-[#E8E2D5]">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-0">
           
           {/* Image Side (Compact & Proportional) */}
@@ -19,6 +28,10 @@ export const FeaturedPostSpotlight = ({ post }: FeaturedPostSpotlightProps) => {
             <img
               src={post.coverImage || 'https://images.unsplash.com/photo-1606811841689-23dfddce3e95?q=80&w=800&auto=format&fit=crop'}
               alt={post.title}
+              loading="lazy"
+              decoding="async"
+              width="800"
+              height="500"
               className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
@@ -80,28 +93,7 @@ export const FeaturedPostSpotlight = ({ post }: FeaturedPostSpotlightProps) => {
               )}
             </div>
 
-            <div className="pt-3 mt-auto border-t border-[#E8E2D5] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={post.authorAvatar || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=400&auto=format&fit=crop'}
-                  alt={post.author || 'Doctor'}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover object-top border border-[#DCA51B]/40 shadow-sm shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="font-serif font-bold text-xs sm:text-sm text-[#141518] truncate">{post.author || 'Doctor'}</p>
-                  <p className="font-sans text-[11px] text-zinc-500 truncate">{post.authorRole || 'Clinic'}</p>
-                </div>
-              </div>
-
-              <Link
-                to={`/blog/${post.slug}`}
-                className="inline-flex items-center justify-center gap-1.5 bg-[#141518] hover:bg-[#DCA51B] text-white hover:text-[#141518] font-bold text-xs uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all duration-300 shadow-sm group cursor-pointer font-sans whitespace-nowrap shrink-0"
-              >
-                <span>Read Study</span>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-              </Link>
-            </div>
-
+            <BlogAuthorFooter post={post} />
           </div>
 
         </div>

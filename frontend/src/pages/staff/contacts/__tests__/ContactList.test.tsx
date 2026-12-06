@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { BrowserRouter } from 'react-router-dom';
 import { ContactList } from '../ContactList';
@@ -46,8 +46,10 @@ describe('ContactList Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('John Doe')).toBeInTheDocument();
-      expect(screen.getByText('OPEN')).toBeInTheDocument();
+      const table = document.querySelector('table');
+      expect(table).toBeInTheDocument();
+      expect(within(table!).getByText('John Doe')).toBeInTheDocument();
+      expect(within(table!).getByText('OPEN')).toBeInTheDocument();
     });
   });
 

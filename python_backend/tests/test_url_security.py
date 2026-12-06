@@ -7,7 +7,11 @@ def test_blog_cover_image_accepts_valid_urls():
         "https://example.com/image.png",
         "http://example.com/image.jpg",
         "https://pixazo.com/generated/123",
-        "  https://example.com/image.png  "
+        "  https://example.com/image.png  ",
+        "/api/v1/media/image.png",
+        "/uploads/dental_chart.webp",
+        "/assets/logo.png",
+        "  /api/v1/media/test.jpg  "
     ]
     for url in valid_urls:
         blog = BlogCreate(
@@ -25,7 +29,14 @@ def test_blog_cover_image_rejects_dangerous_urls():
         "file:///etc/passwd",
         "about:blank",
         "ftp://example.com/file",
-        "//example.com/evil"
+        "//example.com/evil",
+        "//evil.com/payload.png",
+        "//cdn.attacker.org/test",
+        "  //evil.com/whitespace  ",
+        "/\\evil.com",
+        "\\evil.com\\share",
+        "\\\\attacker.com\\share\\file.png",
+        "blob:https://example.com/uuid"
     ]
     for url in dangerous_urls:
         with pytest.raises(ValidationError):

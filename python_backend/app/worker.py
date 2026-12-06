@@ -94,3 +94,22 @@ def process_booking_task(self, lead_id: str, lead_data_dict: dict):
         delay = self.default_retry_delay * (2 ** self.request.retries)
         raise self.retry(exc=exc, countdown=delay)
 
+@celery_app.task(name="app.worker.check_scheduled_blogs_task")
+def check_scheduled_blogs_task():
+    """Celery task to check and publish due scheduled blogs."""
+    from app.services.blog_scheduler_service import publish_due_scheduled_blogs
+    return asyncio.run(publish_due_scheduled_blogs())
+
+@celery_app.task(name="app.worker.heartbeat_task")
+def worker_heartbeat_task():
+    """Celery task to record background worker alive heartbeat in Redis."""
+    try:
+        import redis
+        from datetime import datetime, timezone
+        r = redis.from_url(settings.CELERY_BROKER_URL)
+        r.set("kush:health:worker:heartbeat", datetime.now(timezone.utc).isoformat(), ex=30)
+        return True
+    except Exception as e:
+        return False
+
+

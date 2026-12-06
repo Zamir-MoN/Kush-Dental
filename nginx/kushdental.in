@@ -1,0 +1,298 @@
+server {
+    listen 80;
+    server_name kushdental.in www.kushdental.in;
+
+    location /.well-known/acme-challenge/ {
+        root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    }
+
+    # Redirect subpages with trailing slash directly to apex canonical HTTPS in 1 hop
+    rewrite ^/(.*?[^/])/+$ https://kushdental.in/$1 permanent;
+
+    location / {
+        return 301 https://kushdental.in$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    server_name www.kushdental.in;
+
+    ssl_certificate /etc/ssl/certs/kushdental.in.pem;
+    ssl_certificate_key /etc/ssl/private/kushdental.in.key;
+
+    # Redirect subpages with trailing slash directly to apex canonical HTTPS in 1 hop
+    rewrite ^/(.*?[^/])/+$ https://kushdental.in/$1 permanent;
+
+    location /.well-known/acme-challenge/ {
+        root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    }
+
+    # Block access to hidden files/directories (.git, .env, etc.)
+    location ~ /\.(?!well-known) {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # Block access to sensitive file extensions
+    location ~* \.(env|bak|config|sql|md|log|sh|py|ini)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    return 301 https://kushdental.in$request_uri;
+}
+
+server {
+    listen 443 ssl http2 default_server;
+    server_name kushdental.in;
+
+    ssl_certificate /etc/ssl/certs/kushdental.in.pem;
+    ssl_certificate_key /etc/ssl/private/kushdental.in.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+
+    # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    client_max_body_size 15M;
+
+    root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    location /.well-known/acme-challenge/ {
+        root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    }
+
+    # Block access to hidden files/directories (.git, .env, etc.)
+    location ~ /\.(?!well-known) {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # Block access to sensitive file extensions
+    location ~* \.(env|bak|config|sql|md|log|sh|py|ini)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location = /sitemap.xml {
+        proxy_pass http://127.0.0.1:8000/api/v1/public/sitemap.xml;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_intercept_errors on;
+        error_page 500 502 503 504 = @sitemap_fallback;
+    }
+
+    location @sitemap_fallback {
+        internal;
+        root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+        try_files /sitemap.xml =404;
+        default_type application/xml;
+        add_header Content-Type "application/xml; charset=utf-8" always;
+    }
+
+    # Case normalization redirects for common uppercase route variants (301 Permanent)
+    location ~ ^/(About|ABOUT)/?$ { return 301 https://kushdental.in/about$is_args$args; }
+    location ~ ^/(Services|SERVICES)/?$ { return 301 https://kushdental.in/services$is_args$args; }
+    location ~ ^/(Blog|BLOG)/?$ { return 301 https://kushdental.in/blog$is_args$args; }
+    location ~ ^/(Book|BOOK)/?$ { return 301 https://kushdental.in/book$is_args$args; }
+    location ~ ^/(Urgent-Visit|URGENT-VISIT|urgent-Visit)/?$ { return 301 https://kushdental.in/urgent-visit$is_args$args; }
+    location ~ ^/(Privacy-Policy|PRIVACY-POLICY)/?$ { return 301 https://kushdental.in/privacy-policy$is_args$args; }
+    location ~ ^/(Terms-Of-Service|TERMS-OF-SERVICE)/?$ { return 301 https://kushdental.in/terms-of-service$is_args$args; }
+
+    # Obsolete Portal Routes: Direct 1-hop 301 Permanent Redirects to Canonical Locations
+    location = /portal/login {
+        return 301 https://kushdental.in/?login=true;
+    }
+    location ~ ^/portal(/.*)?$ {
+        return 301 https://kushdental.in/;
+    }
+
+    # Gated Booking Route: Enforce HTTP-level X-Robots-Tag (prerendered with noindex)
+    location = /book {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        try_files /book/index.html =404;
+    }
+
+    # Private Staff Portal Routes: Enforce HTTP-level X-Robots-Tag and no-store
+    location ~ ^/staff(/.*)?$ {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        try_files $uri $uri.html /index.html;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        access_log off;
+    }
+
+    # Rate-limited public form submissions (Layer 7 Defense-in-depth)
+    location ~* ^/api/v1/public/(leads|appointments|urgent-visits) {
+        limit_req zone=public_leads burst=5 nodelay;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Rate-limited authentication routes (Layer 7 Defense-in-depth)
+    location ~* ^/api/v1/(auth|patient-portal/auth)/ {
+        limit_req zone=auth_requests burst=10 nodelay;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    location /health/ {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        # Redirect trailing slashes on subpages to canonical slashless URL (301 Permanent)
+        # Excludes apex root '/' and automatically preserves query parameters
+        rewrite ^/(.*?[^/])/+$ https://kushdental.in/$1 permanent;
+
+        try_files $uri $uri.html $uri/ /index.html;
+        add_header Cache-Control $custom_cache_control always;
+        add_header X-Robots-Tag $robots_tag always;
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    }
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    client_max_body_size 15M;
+    root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml;
+
+    location /.well-known/acme-challenge/ {
+        root "/home/ubuntu/ssh dev/Kush-Dental-main-new/frontend/dist";
+    }
+
+    # Block access to hidden files/directories (.git, .env, etc.)
+    location ~ /\.(?!well-known) {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # Block access to sensitive file extensions
+    location ~* \.(env|bak|config|sql|md|log|sh|py|ini)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        access_log off;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    location /health/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        # Redirect trailing slashes on subpages to canonical slashless URL (301 Permanent)
+        rewrite ^/(.*?[^/])/+$ https://kushdental.in/$1 permanent;
+
+        try_files $uri $uri.html $uri/ /index.html;
+        add_header Cache-Control "public, no-cache";
+    }
+}

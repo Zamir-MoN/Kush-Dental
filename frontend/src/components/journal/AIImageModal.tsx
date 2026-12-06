@@ -9,6 +9,7 @@ interface AIImageModalProps {
   onClose: () => void;
   onSelectImage: (imageUrl: string) => void;
   initialPrompt?: string;
+  onPersistImage?: (imageUrl: string) => Promise<any>;
 }
 
 const STYLE_OPTIONS = [
@@ -38,6 +39,7 @@ export const AIImageModal: React.FC<AIImageModalProps> = ({
   onClose,
   onSelectImage,
   initialPrompt = '',
+  onPersistImage,
 }) => {
   const { lenis } = useLenis();
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -161,6 +163,13 @@ export const AIImageModal: React.FC<AIImageModalProps> = ({
 
       if (res?.image?.url) {
         setGeneratedImage(res.image);
+        if (onPersistImage) {
+          try {
+            await onPersistImage(res.image.url);
+          } catch (persistErr) {
+            console.warn('[AIImageModal] Immediate image draft persistence warning:', persistErr);
+          }
+        }
       } else {
         throw new Error('Image generation succeeded but no image URL was returned.');
       }
@@ -250,6 +259,8 @@ export const AIImageModal: React.FC<AIImageModalProps> = ({
                 <img
                   src={generatedImage.url}
                   alt="Generated AI"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-64 sm:h-80 object-cover"
                 />
                 <div className="absolute top-3 left-3 bg-black/75 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-medium text-white flex items-center gap-1.5 shadow-sm border border-white/10">

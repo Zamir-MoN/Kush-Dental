@@ -5,7 +5,7 @@ module.exports = {
       script: "venv/bin/uvicorn",
       args: "app.main:app --host 127.0.0.1 --port 8000",
       cwd: "./python_backend",
-      interpreter: "/home/ubuntu/dev/Kush-Dental-main/python_backend/venv/bin/python3",
+      interpreter: "none",
       autorestart: true,
       env: {
         NODE_ENV: "production"
@@ -27,7 +27,7 @@ module.exports = {
       script: "venv/bin/celery",
       args: "-A app.worker.celery_app worker --loglevel=info",
       cwd: "./python_backend",
-      interpreter: "/home/ubuntu/dev/Kush-Dental-main/python_backend/venv/bin/python3",
+      interpreter: "none",
       autorestart: true,
       env: {
         NODE_ENV: "production"

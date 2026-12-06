@@ -14,6 +14,18 @@ const _0xinit = () => {
 };
 _0xinit();
 
+// Purge any legacy network recovery banner immediately on script execution
+if (typeof document !== 'undefined') {
+  const legacyBanner = document.getElementById('kush-recovery-banner');
+  if (legacyBanner && legacyBanner.parentNode) {
+    legacyBanner.parentNode.removeChild(legacyBanner);
+  }
+}
+
+if (typeof window !== 'undefined' && (window as any).__kushLoader?.setMilestone) {
+  (window as any).__kushLoader.setMilestone(20, 'JS_STARTED');
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

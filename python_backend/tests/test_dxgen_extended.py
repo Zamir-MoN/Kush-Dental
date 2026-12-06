@@ -4,12 +4,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
 from app.core.config import settings
+from app.main import app
+from app.api.rate_limiter import check_dxgen_rate_limit
+from app.services.dxgen_service import is_safe_external_url, persist_external_image
 from tests.test_dxgen import mock_dxgen_key, mock_httpx, mock_no_dxgen_key, MockAsyncClient, MockResponse
+
+@pytest.fixture(autouse=True)
+def disable_media_persist(monkeypatch):
+    monkeypatch.setattr(settings, "DXGEN_AUTO_PERSIST_MEDIA", False)
+
+@pytest.fixture(autouse=True)
+def override_rate_limit():
+    app.dependency_overrides[check_dxgen_rate_limit] = lambda: None
+    yield
+    app.dependency_overrides.pop(check_dxgen_rate_limit, None)
 
 @pytest.mark.asyncio
 async def test_generate_universal(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/generate"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/generate"
         assert json["topic"] == "Universal"
         return MockResponse(200, {
             "success": True,
@@ -25,7 +38,7 @@ async def test_generate_universal(client: AsyncClient, doctor_auth_headers: dict
 @pytest.mark.asyncio
 async def test_generate_social(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/generate/social"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/generate/social"
         return MockResponse(200, {
             "success": True,
             "requestId": "req-2",
@@ -40,7 +53,7 @@ async def test_generate_social(client: AsyncClient, doctor_auth_headers: dict, m
 @pytest.mark.asyncio
 async def test_generate_business(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/generate/business"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/generate/business"
         return MockResponse(200, {
             "success": True,
             "requestId": "req-3",
@@ -55,7 +68,7 @@ async def test_generate_business(client: AsyncClient, doctor_auth_headers: dict,
 @pytest.mark.asyncio
 async def test_get_content(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_get(url, headers):
-        assert url == "http://127.0.0.1:3101/api/v1/content/cnt_123"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/content/cnt_123"
         return MockResponse(200, {
             "success": True,
             "contentId": "cnt_123",
@@ -70,7 +83,7 @@ async def test_get_content(client: AsyncClient, doctor_auth_headers: dict, mock_
 @pytest.mark.asyncio
 async def test_get_usage(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_get(url, headers):
-        assert url == "http://127.0.0.1:3101/api/v1/usage"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/usage"
         return MockResponse(200, {
             "model": "gemini-2.5-flash",
             "totalTokens": 1000
@@ -85,7 +98,7 @@ async def test_get_usage(client: AsyncClient, doctor_auth_headers: dict, mock_dx
 @pytest.mark.asyncio
 async def test_get_health(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_get(url, headers):
-        assert url == "http://127.0.0.1:3101/api/v1/health"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/health"
         return MockResponse(200, {
             "status": "ok",
             "service": "content-api"
@@ -103,9 +116,18 @@ async def test_get_health_unauthorized(client: AsyncClient):
     assert resp.status_code == 401
 
 @pytest.mark.asyncio
-async def test_get_health_staff_forbidden(client: AsyncClient, staff_auth_headers: dict):
+async def test_get_health_staff_allowed(client: AsyncClient, staff_auth_headers: dict, mock_dxgen_key, mock_httpx):
+    async def mock_get(url, headers):
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/health"
+        return MockResponse(200, {
+            "status": "ok",
+            "service": "content-api"
+        })
+    mock_httpx.get_mock = mock_get
+
     resp = await client.get("/api/v1/dxgen/health", headers=staff_auth_headers)
-    assert resp.status_code == 403
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
 
 @pytest.mark.asyncio
 async def test_get_health_upstream_failure(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
@@ -120,7 +142,7 @@ async def test_get_health_upstream_failure(client: AsyncClient, doctor_auth_head
 @pytest.mark.asyncio
 async def test_generate_image_success(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/images/generate"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/images/generate"
         assert json["prompt"] == "A modern dental clinic"
         return MockResponse(200, {
             "success": True,
@@ -147,7 +169,7 @@ async def test_generate_image_success(client: AsyncClient, doctor_auth_headers: 
 @pytest.mark.asyncio
 async def test_generate_image_from_content_success(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/images/from-content"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/images/from-content"
         assert json["contentId"] == "cnt_999"
         return MockResponse(200, {
             "success": True,
@@ -170,7 +192,7 @@ async def test_generate_image_from_content_success(client: AsyncClient, doctor_a
 @pytest.mark.asyncio
 async def test_generate_blog_with_image(client: AsyncClient, doctor_auth_headers: dict, mock_dxgen_key, mock_httpx):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/generate/blog"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/generate/blog"
         assert json["includeImage"] is True
         return MockResponse(200, {
             "success": True,
@@ -195,12 +217,29 @@ async def test_generate_blog_with_image(client: AsyncClient, doctor_auth_headers
     assert data["image"]["url"] == "https://storage.dxgen.ai/images/img_789.webp"
 
 @pytest.mark.asyncio
-async def test_generate_image_rbac(client: AsyncClient, staff_auth_headers: dict):
+async def test_generate_image_rbac_staff_allowed(client: AsyncClient, staff_auth_headers: dict, mock_dxgen_key, mock_httpx):
     # Unauthenticated
     resp = await client.post("/api/v1/dxgen/images/generate", json={"prompt": "Test"})
     assert resp.status_code == 401
 
-    # Staff forbidden
-    resp = await client.post("/api/v1/dxgen/images/generate", json={"prompt": "Test"}, headers=staff_auth_headers)
-    assert resp.status_code == 403
+    # Staff allowed
+    async def mock_post(url, headers, json):
+        return MockResponse(200, {
+            "success": True,
+            "image": {"id": "img_staff", "url": "https://storage.dxgen.ai/images/img_staff.webp"}
+        })
+    mock_httpx.post_mock = mock_post
 
+    resp = await client.post("/api/v1/dxgen/images/generate", json={"prompt": "Test"}, headers=staff_auth_headers)
+    assert resp.status_code == 200
+    assert resp.json()["image"]["id"] == "img_staff"
+
+def test_ssrf_protection():
+    # Dangerous local and private targets
+    assert is_safe_external_url("http://127.0.0.1/admin") is False
+    assert is_safe_external_url("http://localhost:3000/api") is False
+    assert is_safe_external_url("http://169.254.169.254/latest/meta-data") is False
+    assert is_safe_external_url("http://10.0.0.1/internal") is False
+    assert is_safe_external_url("http://192.168.1.1/router") is False
+    assert is_safe_external_url("ftp://example.com/image.png") is False
+    assert is_safe_external_url("file:///etc/passwd") is False

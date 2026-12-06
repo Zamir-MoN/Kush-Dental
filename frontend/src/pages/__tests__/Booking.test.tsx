@@ -15,6 +15,8 @@ vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
 
 vi.mock('../../lib/apiClient', () => ({
   apiClient: vi.fn(),
+  getPatientAccessToken: vi.fn(() => null),
+  setPatientAccessToken: vi.fn(),
 }));
 
 vi.mock('@marsidev/react-turnstile', () => ({
@@ -29,6 +31,7 @@ vi.mock('@marsidev/react-turnstile', () => ({
 
 describe('Booking Page', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     vi.clearAllMocks();
   });
 
@@ -71,6 +74,12 @@ describe('Booking Page', () => {
     const timeBtn = screen.getByText('10:30 AM');
     fireEvent.click(timeBtn);
     
+    // Check the required privacy acknowledgement checkbox
+    const privacyCheckbox = screen.getByRole('checkbox', { name: /privacy policy/i });
+    expect(privacyCheckbox).not.toBeChecked();
+    fireEvent.click(privacyCheckbox);
+    expect(privacyCheckbox).toBeChecked();
+
     const submitBtn = screen.getByRole('button', { name: /SUBMIT APPOINTMENT REQUEST/i });
     await waitFor(() => expect(submitBtn).not.toBeDisabled());
     fireEvent.submit(submitBtn);
@@ -121,35 +130,42 @@ describe('Booking Page', () => {
   });
 
   it('allows selecting a valid date and displays selection summary', () => {
-    render(
-      <MemoryRouter>
-        <Booking />
-      </MemoryRouter>
-    );
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-10T12:00:00Z'));
 
-    // Initial selected date is tomorrow
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    const summary = screen.getByTestId('selected-date-summary');
-    expect(summary).toHaveTextContent(tomorrow.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
+    try {
+      render(
+        <MemoryRouter>
+          <Booking />
+        </MemoryRouter>
+      );
 
-    // Find a valid date cell that is NOT disabled (has cursor-pointer)
-    // Actually, tomorrow's date is already selected. Let's select tomorrow + 1.
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + 2);
-    
-    const allCells = screen.queryAllByText(targetDate.getDate().toString());
-    // The target cell should be the one in the current month or we just pick the last one.
-    // There can be duplicates if the day exists in leading/trailing, but let's just click the first one that is valid.
-    const validCells = allCells.filter(el => el.className.includes('cursor-pointer'));
-    if (validCells.length > 0) {
-      fireEvent.click(validCells[0]);
+      // Initial selected date is tomorrow
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      const summary = screen.getByTestId('selected-date-summary');
+      expect(summary).toHaveTextContent(tomorrow.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
+
+      // Find a valid date cell that is NOT disabled (has cursor-pointer)
+      // Actually, tomorrow's date is already selected. Let's select tomorrow + 1.
+      const targetDate = new Date();
+      targetDate.setDate(targetDate.getDate() + 2);
+      
+      const allCells = screen.queryAllByText(targetDate.getDate().toString());
+      // The target cell should be the one in the current month or we just pick the last one.
+      // There can be duplicates if the day exists in leading/trailing, but let's just click the first one that is valid.
+      const validCells = allCells.filter(el => el.className.includes('cursor-pointer'));
+      if (validCells.length > 0) {
+        fireEvent.click(validCells[0]);
+      }
+
+      // Now verify it updated the summary or selected state
+      const selectedCells = screen.getAllByTestId('selected-date');
+      expect(selectedCells.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
     }
-
-    // Now verify it updated the summary or selected state
-    const selectedCells = screen.getAllByTestId('selected-date');
-    expect(selectedCells.length).toBeGreaterThan(0);
   });
 
   it('changes month and selects date when an adjacent-month date is clicked', () => {
@@ -193,6 +209,83 @@ describe('Booking Page', () => {
     expect(summary).toHaveTextContent('September 30, 2026');
     
     vi.useRealTimers();
+  });
+
+  it('preserves entered booking information and restores draft across remount/refresh', async () => {
+    sessionStorage.clear();
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <Booking />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Full Name/i }), { target: { value: 'Dr. Jane Preserved' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Phone Number/i }), { target: { value: '9876543210' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Email Address/i }), { target: { value: 'jane@preserved.com' } });
+
+    unmount();
+
+    const savedDraft = JSON.parse(sessionStorage.getItem('kush_draft_booking') || '{}');
+    expect(savedDraft.fullName).toBe('Dr. Jane Preserved');
+    expect(savedDraft.phone).toBe('9876543210');
+    expect(savedDraft.email).toBe('jane@preserved.com');
+
+    // Remount
+    render(
+      <MemoryRouter>
+        <Booking />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('textbox', { name: /Full Name/i })).toHaveValue('Dr. Jane Preserved');
+    expect(screen.getByRole('textbox', { name: /Phone Number/i })).toHaveValue('9876543210');
+    expect(screen.getByRole('textbox', { name: /Email Address/i })).toHaveValue('jane@preserved.com');
+  });
+
+  it('prevents double-click submission races and retains fields on 500 error', async () => {
+    sessionStorage.clear();
+    let resolveApi: any;
+    const delayedPromise = new Promise((resolve) => {
+      resolveApi = resolve;
+    });
+    vi.mocked(apiClient).mockReturnValueOnce(delayedPromise as any);
+
+    render(
+      <MemoryRouter>
+        <Booking />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Full Name/i }), { target: { value: 'Concurrency Patient' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Phone Number/i }), { target: { value: '9123456789' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Email Address/i }), { target: { value: 'concurrent@example.com' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /privacy policy/i }));
+
+    const submitBtn = screen.getByRole('button', { name: /SUBMIT APPOINTMENT REQUEST/i });
+    await waitFor(() => expect(submitBtn).not.toBeDisabled());
+
+    // Double submit
+    fireEvent.submit(submitBtn);
+    fireEvent.submit(submitBtn);
+
+    expect(apiClient).toHaveBeenCalledTimes(1);
+
+    // Reject with 500
+    resolveApi(Promise.reject({
+      status: 500,
+      message: "We couldn't submit your request right now. Please try again."
+    }));
+
+    await waitFor(() => {
+      expect(screen.getByText("We couldn't submit your request right now. Please try again.")).toBeInTheDocument();
+    });
+
+    // Form fields are preserved
+    expect(screen.getByRole('textbox', { name: /Full Name/i })).toHaveValue('Concurrency Patient');
+    expect(screen.getByRole('textbox', { name: /Phone Number/i })).toHaveValue('9123456789');
+    expect(screen.getByRole('textbox', { name: /Email Address/i })).toHaveValue('concurrent@example.com');
+    expect(screen.queryByText('Appointment Requested')).not.toBeInTheDocument();
   });
 
   it('removes stale highlight when switching months', () => {

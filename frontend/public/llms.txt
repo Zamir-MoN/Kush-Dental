@@ -1,13 +1,13 @@
-﻿# Kush Dental Clinic
+# Kush Dental Clinic
 
 > Kush Dental Clinic is a premier dental practice specializing in gentle, pain-free dentistry, digital smile design, and 3D diagnostics.
 
 ## Pages
-- [Home](http://localhost:5173/): Comprehensive dental care, modern 3D diagnostics, treatment showcases, and patient stories.
-- [Services](http://localhost:5173/services): All dental treatments including preventive dentistry, cosmetic smile design, dental implants, Invisalign, and autologous PRF biological healing.
-- [About Us](http://localhost:5173/about): Our clinical team, modern treatment suites, and gentle care philosophy.
-- [Journal](http://localhost:5173/blog): Oral health guides, treatment comparisons, and smile makeover insights.
-- [Book Appointment](http://localhost:5173/book): Schedule your private dental consultation.
+- [Home](https://kushdental.in/): Comprehensive dental care, modern 3D diagnostics, treatment showcases, and patient stories.
+- [Services](https://kushdental.in/services): All dental treatments including preventive dentistry, cosmetic smile design, dental implants, Invisalign, and autologous PRF biological healing.
+- [About Us](https://kushdental.in/about): Our clinical team, modern treatment suites, and gentle care philosophy.
+- [Journal](https://kushdental.in/blog): Oral health guides, treatment comparisons, and smile makeover insights.
+- [Book Appointment](https://kushdental.in/book): Schedule your private dental consultation.
 
 ## Key Services
 - Digital Smile Design & Veneers
@@ -17,6 +17,8 @@
 - Invisalign Clear Orthodontics
 - Restorative & Preventive Family Dentistry
 
-## Contact
-- Email: concierge@kushdental.com
-- Hours: Monday - Saturday, 9:00 AM - 7:00 PM
+## Contact & Location
+- Address: 1st Floor, 522, near Ironhill Restaurant, Kaveri Layout, Marathahalli Village, Marathahalli, Bengaluru, Karnataka 560037, India
+- Phone: +91 93411 31921
+- Email: bhdental23@gmail.com
+- Hours: Monday - Thursday 8:00 AM - 7:00 PM, Friday 8:00 AM - 6:00 PM, Saturday 9:00 AM - 4:00 PM

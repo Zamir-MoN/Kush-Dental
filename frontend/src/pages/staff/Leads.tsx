@@ -1,9 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Target, Eye, Trash2, ArrowLeft, CheckCircle, Save, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 import { useAuth } from '../../context/AuthContext';
 import { formatDateTime } from '../../lib/formatters';
+import { FamilyConfirmationModal } from '../../components/modals/FamilyConfirmationModal';
+import type { FamilyConfirmationData } from '../../components/modals/FamilyConfirmationModal';
+import { CustomSelect } from '../../components/ui/CustomSelect';
+import { useConfirm } from '../../context/DialogContext';
 
 type LeadStatus = 'NEW' | 'CONTACTED' | 'CONVERTED' | 'DISMISSED';
 type LeadQualification = 'UNREVIEWED' | 'POSITIVE' | 'NEGATIVE';
@@ -28,6 +32,13 @@ interface Lead {
     };
 }
 
+interface LeadListResponse {
+    total: number;
+    skip: number;
+    limit: number;
+    data: Lead[];
+}
+
 const statusColors: Record<LeadStatus, string> = {
     NEW: 'bg-blue-100 text-blue-800',
     CONTACTED: 'bg-amber-100 text-amber-800',
@@ -43,53 +54,92 @@ const qualColors: Record<LeadQualification, string> = {
 
 const LeadList: React.FC = () => {
     const [leads, setLeads] = useState<Lead[]>([]);
+    const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [skip, setSkip] = useState(0);
     const limit = 20;
 
-    // Current-page filtering state
+    // Server-side filtering state
     const [statusFilter, setStatusFilter] = useState<LeadStatus | 'ALL'>('ALL');
     const [qualFilter, setQualFilter] = useState<LeadQualification | 'ALL'>('ALL');
+    const requestIdRef = useRef(0);
 
     const { user } = useAuth();
+    const { confirm, alert } = useConfirm();
     const isDoctor = user?.role === 'DOCTOR';
 
     const fetchLeads = async () => {
+        const reqId = ++requestIdRef.current;
         try {
             setLoading(true);
-            const data = await apiClient<Lead[]>(`/api/v1/leads?skip=${skip}&limit=${limit}`, { method: 'GET' });
-            setLeads(data);
-            setError(null);
+            const query = new URLSearchParams({
+                skip: skip.toString(),
+                limit: limit.toString(),
+            });
+            if (statusFilter !== 'ALL') {
+                query.append('status', statusFilter);
+            }
+            if (qualFilter !== 'ALL') {
+                query.append('leadQualification', qualFilter);
+            }
+
+            const res = await apiClient<LeadListResponse | Lead[]>(`/api/v1/leads?${query.toString()}`, { method: 'GET' });
+            if (reqId === requestIdRef.current) {
+                if (Array.isArray(res)) {
+                    setLeads(res);
+                    setTotal(res.length);
+                } else {
+                    setLeads(res.data);
+                    setTotal(res.total);
+                }
+                setError(null);
+            }
         } catch (err: any) {
-            setError(err.details?.detail || err.message || 'Failed to load leads');
+            if (reqId === requestIdRef.current) {
+                setError(err.details?.detail || err.message || 'Failed to load leads');
+            }
         } finally {
-            setLoading(false);
+            if (reqId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
     };
 
     useEffect(() => {
         fetchLeads();
-    }, [skip]);
+    }, [skip, statusFilter, qualFilter]);
 
-    const handleDelete = async (id: string) => {
-        if (!window.confirm('Are you sure you want to delete this lead?')) return;
-        try {
-            await apiClient(`/api/v1/leads/${id}`, { method: 'DELETE' });
-            setLeads(leads.filter(l => l.id !== id));
-        } catch (err: any) {
-            alert(err.details?.detail || err.message || 'Failed to delete lead');
-        }
+    const handleStatusFilterChange = (newStatus: LeadStatus | 'ALL') => {
+        setStatusFilter(newStatus);
+        setSkip(0);
     };
 
-    const filteredLeads = leads.filter(l =>
-        (statusFilter === 'ALL' || l.status === statusFilter) &&
-        (qualFilter === 'ALL' || l.leadQualification === qualFilter)
-    );
+    const handleQualFilterChange = (newQual: LeadQualification | 'ALL') => {
+        setQualFilter(newQual);
+        setSkip(0);
+    };
 
-    if (loading && leads.length === 0) {
-        return <div className="p-8 text-center text-gray-500">Loading leads...</div>;
-    }
+    const handleDelete = async (id: string) => {
+        const ok = await confirm({
+            title: 'Delete Lead',
+            message: 'Are you sure you want to delete this lead? This action cannot be undone.',
+            confirmText: 'Delete',
+            variant: 'danger',
+        });
+        if (!ok) return;
+        try {
+            await apiClient(`/api/v1/leads/${id}`, { method: 'DELETE' });
+            setLeads(prev => prev.filter(l => l.id !== id));
+            setTotal(prev => Math.max(0, prev - 1));
+        } catch (err: any) {
+            alert({
+                title: 'Error',
+                message: err.details?.detail || err.message || 'Failed to delete lead',
+                variant: 'danger',
+            });
+        }
+    };
 
     return (
         <div className="space-y-4 sm:space-y-6">
@@ -101,31 +151,37 @@ const LeadList: React.FC = () => {
 
                 <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 w-full sm:w-auto">
                     <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-zinc-500 uppercase tracking-wide">Status:</span>
-                        <select
+                        <label htmlFor="lead-status-filter" className="text-xs font-bold text-zinc-500 uppercase tracking-wide">Status:</label>
+                        <CustomSelect
+                            id="lead-status-filter"
+                            ariaLabel="Status Filter"
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value as any)}
-                            className="bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 px-3 py-2 outline-none focus:ring-1 focus:ring-[#DCA51B] focus:border-[#DCA51B] cursor-pointer"
-                        >
-                            <option value="ALL">All</option>
-                            <option value="NEW">New</option>
-                            <option value="CONTACTED">Contacted</option>
-                            <option value="CONVERTED">Converted</option>
-                            <option value="DISMISSED">Dismissed</option>
-                        </select>
+                            onChange={(val) => handleStatusFilterChange(val as any)}
+                            className="min-w-[130px]"
+                            options={[
+                                { value: 'ALL', label: 'All' },
+                                { value: 'NEW', label: 'New' },
+                                { value: 'CONTACTED', label: 'Contacted' },
+                                { value: 'CONVERTED', label: 'Converted' },
+                                { value: 'DISMISSED', label: 'Dismissed' },
+                            ]}
+                        />
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-zinc-500 uppercase tracking-wide">Qual:</span>
-                        <select
+                        <label htmlFor="lead-qual-filter" className="text-xs font-bold text-zinc-500 uppercase tracking-wide">Qual:</label>
+                        <CustomSelect
+                            id="lead-qual-filter"
+                            ariaLabel="Qualification Filter"
                             value={qualFilter}
-                            onChange={(e) => setQualFilter(e.target.value as any)}
-                            className="bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-xs sm:text-sm font-semibold text-zinc-800 px-3 py-2 outline-none focus:ring-1 focus:ring-[#DCA51B] focus:border-[#DCA51B] cursor-pointer"
-                        >
-                            <option value="ALL">All</option>
-                            <option value="UNREVIEWED">Unreviewed</option>
-                            <option value="POSITIVE">Positive</option>
-                            <option value="NEGATIVE">Negative</option>
-                        </select>
+                            onChange={(val) => handleQualFilterChange(val as any)}
+                            className="min-w-[130px]"
+                            options={[
+                                { value: 'ALL', label: 'All' },
+                                { value: 'UNREVIEWED', label: 'Unreviewed' },
+                                { value: 'POSITIVE', label: 'Positive' },
+                                { value: 'NEGATIVE', label: 'Negative' },
+                            ]}
+                        />
                     </div>
                 </div>
             </div>
@@ -137,17 +193,25 @@ const LeadList: React.FC = () => {
                 </div>
             )}
 
-            {leads.length === 0 && !error ? (
+            {loading && leads.length === 0 ? (
+                <div className="p-8 text-center text-gray-500">Loading leads...</div>
+            ) : leads.length === 0 && !error ? (
                 <div className="bg-white rounded-2xl shadow-xs border border-[#E8E2D5] p-10 sm:p-12 text-center">
                     <Target size={48} className="mx-auto text-zinc-300 mb-4 anim-icon-pulse" />
-                    <h3 className="text-base sm:text-lg font-bold text-zinc-900 mb-1">No leads found</h3>
-                    <p className="text-xs sm:text-sm text-zinc-500">New leads from the booking form will appear here.</p>
+                    <h3 className="text-base sm:text-lg font-bold text-zinc-900 mb-1">
+                        {statusFilter !== 'ALL' || qualFilter !== 'ALL' ? 'No matching leads found' : 'No leads found'}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-zinc-500">
+                        {statusFilter !== 'ALL' || qualFilter !== 'ALL'
+                            ? 'Try adjusting your status or qualification filters.'
+                            : 'New leads from the booking form will appear here.'}
+                    </p>
                 </div>
             ) : (
                 <div className="bg-white shadow-xs rounded-2xl border border-[#E8E2D5] overflow-hidden">
                     {/* Mobile Card Stack (Phone Screens < md) */}
                     <div className="md:hidden divide-y divide-[#E8E2D5]">
-                        {filteredLeads.map((lead) => (
+                        {leads.map((lead) => (
                             <div key={lead.id} className="p-3.5 sm:p-4 bg-white hover:bg-[#FAF7F2]/60 active:bg-[#FAF7F2] transition-colors space-y-2.5">
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="min-w-0">
@@ -200,11 +264,6 @@ const LeadList: React.FC = () => {
                                 </div>
                             </div>
                         ))}
-                        {filteredLeads.length === 0 && leads.length > 0 && (
-                            <div className="p-6 text-center text-gray-500 text-xs">
-                                No leads match the current filter.
-                            </div>
-                        )}
                     </div>
 
                     {/* Desktop Table (Screens >= md) */}
@@ -222,10 +281,10 @@ const LeadList: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-[#E8E2D5]">
-                                {filteredLeads.map((lead) => (
+                                {leads.map((lead) => (
                                     <tr key={lead.id} className="hover:bg-[#FAF7F2]/60 transition-colors group">
                                         <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
-                                            <div className="text-xs sm:text-sm font-semibold text-zinc-900">{lead.name}</div>
+                                             <div className="text-xs sm:text-sm font-semibold text-zinc-900">{lead.name}</div>
                                         </td>
                                         <td className="px-4 sm:px-6 py-3.5 sm:py-4 whitespace-nowrap">
                                             <div className="text-xs sm:text-sm text-zinc-800">{lead.phone}</div>
@@ -259,13 +318,6 @@ const LeadList: React.FC = () => {
                                         </td>
                                     </tr>
                                 ))}
-                                {filteredLeads.length === 0 && leads.length > 0 && (
-                                    <tr>
-                                        <td colSpan={6} className="px-6 py-8 text-center text-gray-500">
-                                            No leads match the current filter.
-                                        </td>
-                                    </tr>
-                                )}
                             </tbody>
                         </table>
                     </div>
@@ -280,7 +332,7 @@ const LeadList: React.FC = () => {
                             </button>
                             <button
                                 onClick={() => setSkip(skip + limit)}
-                                disabled={leads.length < limit}
+                                disabled={skip + leads.length >= total || leads.length < limit}
                                 className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
                             >
                                 Next
@@ -288,8 +340,8 @@ const LeadList: React.FC = () => {
                         </div>
                         <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
                             <div>
-                                <p className="text-sm text-gray-700">
-                                    Showing <span className="font-medium">{leads.length > 0 ? skip + 1 : 0}</span> to <span className="font-medium">{skip + leads.length}</span> results
+                                <p className="text-sm text-gray-700" data-testid="pagination-info">
+                                    Showing <span className="font-medium">{total > 0 ? skip + 1 : 0}</span> to <span className="font-medium">{Math.min(skip + leads.length, total)}</span> of <span className="font-medium">{total}</span> results
                                 </p>
                             </div>
                             <div>
@@ -303,7 +355,7 @@ const LeadList: React.FC = () => {
                                     </button>
                                     <button
                                         onClick={() => setSkip(skip + limit)}
-                                        disabled={leads.length < limit}
+                                        disabled={skip + leads.length >= total || leads.length < limit}
                                         className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         Next
@@ -328,6 +380,12 @@ const LeadDetail: React.FC<{ id: string }> = ({ id }) => {
 
     const [showNegModal, setShowNegModal] = useState(false);
     const [negReasonInput, setNegReasonInput] = useState('');
+
+    const [showFamilyModal, setShowFamilyModal] = useState(false);
+    const [familyModalData, setFamilyModalData] = useState<FamilyConfirmationData | null>(null);
+    const [familyModalError, setFamilyModalError] = useState<string | null>(null);
+    const [confirmingFamily, setConfirmingFamily] = useState(false);
+    const { confirm } = useConfirm();
 
 
     const [formData, setFormData] = useState({
@@ -428,7 +486,13 @@ const LeadDetail: React.FC<{ id: string }> = ({ id }) => {
     };
 
     const handleConvert = async () => {
-        if (!window.confirm('Are you sure you want to convert this lead into a Patient?')) return;
+        const ok = await confirm({
+            title: 'Convert to Patient',
+            message: 'Are you sure you want to convert this lead into a registered Clinic Patient?',
+            confirmText: 'Convert',
+            variant: 'info',
+        });
+        if (!ok) return;
         try {
             setConverting(true);
             setError(null);
@@ -441,6 +505,32 @@ const LeadDetail: React.FC<{ id: string }> = ({ id }) => {
         } catch (err: any) {
             if (err.status === 409) {
                 const detail = err.details?.detail;
+                if (detail && detail.code === "EXISTING_FAMILY_FOUND") {
+                    setFamilyModalData(detail);
+                    setFamilyModalError(null);
+                    setShowFamilyModal(true);
+                    return;
+                }
+                if (detail && detail.code === "AMBIGUOUS_LEGACY_FAMILY") {
+                    setError(
+                        <div className="space-y-1">
+                            <p className="font-bold text-zinc-900">Historical Patient Records Require Review</p>
+                            <p className="text-xs text-zinc-600">{detail.message}</p>
+                            {detail.patients && detail.patients.length > 0 && (
+                                <div className="pt-2 space-y-1">
+                                    {detail.patients.map((p: any) => (
+                                        <div key={p.id}>
+                                            <Link to={`/staff/patients/${p.id}`} className="text-[#8C6B14] hover:text-[#B8871B] underline font-bold text-xs" target="_blank" rel="noopener noreferrer">
+                                                View {p.fullName} ({p.displayId || p.id})
+                                            </Link>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div> as any
+                    );
+                    return;
+                }
                 if (detail && detail.code === "PATIENT_ALREADY_EXISTS") {
                     const existing = detail.existingPatient;
                     setError(
@@ -468,6 +558,31 @@ const LeadDetail: React.FC<{ id: string }> = ({ id }) => {
             setConverting(false);
         }
     };
+
+    const handleConfirmFamilyAddition = async () => {
+        if (!familyModalData) return;
+        try {
+            setConfirmingFamily(true);
+            setFamilyModalError(null);
+            const endpoint = `/api/v1/leads/${id}/convert`;
+            const data = await apiClient<Lead>(endpoint, {
+                method: 'POST',
+                data: {
+                    confirmExistingFamily: true,
+                    familyId: familyModalData.familyId
+                }
+            });
+            setLead(data);
+            setFormData(prev => ({ ...prev, status: 'CONVERTED' }));
+            setShowFamilyModal(false);
+            setSuccessMsg('Lead successfully converted and added to existing family!');
+        } catch (err: any) {
+            setFamilyModalError(err.details?.detail || err.message || 'Failed to add patient to family');
+        } finally {
+            setConfirmingFamily(false);
+        }
+    };
+
 
     if (loading) return <div className="p-8 text-center text-gray-500">Loading lead details...</div>;
     if (!lead) return <div className="p-8 text-center text-red-500">{error || 'Lead not found'}</div>;
@@ -706,6 +821,18 @@ const LeadDetail: React.FC<{ id: string }> = ({ id }) => {
                     </div>
                 </div>
             )}
+
+            <FamilyConfirmationModal
+                isOpen={showFamilyModal}
+                data={familyModalData}
+                isLoading={confirmingFamily}
+                error={familyModalError}
+                onConfirm={handleConfirmFamilyAddition}
+                onCancel={() => {
+                    setShowFamilyModal(false);
+                    setFamilyModalError(null);
+                }}
+            />
         </div>
     );
 };

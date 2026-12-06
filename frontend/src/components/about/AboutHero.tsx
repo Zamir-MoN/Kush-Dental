@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useScrollReveal } from '../../hooks/useGsap';
+import { usePatientAuth } from '../../context/PatientAuthContext';
 import { Link } from 'react-router-dom';
 import { 
   Calendar, 
@@ -10,6 +11,7 @@ import { AnimatedWaveContours } from '../common/AnimatedWaveContours';
 export const AboutHero: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   useScrollReveal(sectionRef);
+  const { isAuthenticated } = usePatientAuth();
 
   return (
     <section 
@@ -25,11 +27,11 @@ export const AboutHero: React.FC = () => {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-12 relative z-10">
         
         {/* 1. Centered Breadcrumb Navigation */}
-        <div className="reveal-up mb-4 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500 font-sans">
+        <nav aria-label="Breadcrumb" className="reveal-up mb-4 flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500 font-sans">
           <Link to="/" className="hover:text-[#DCA51B] transition-colors">Home</Link>
-          <span className="text-zinc-300">/</span>
-          <span className="text-[#DCA51B]">About Our Practice</span>
-        </div>
+          <span aria-hidden="true" className="text-zinc-300">/</span>
+          <span className="text-[#8C5D00]" aria-current="page">About Our Practice</span>
+        </nav>
 
         {/* 2. Grand Centered Editorial Masthead */}
         <div className="max-w-4xl mx-auto text-center mb-8 sm:mb-10 reveal-up">
@@ -37,7 +39,7 @@ export const AboutHero: React.FC = () => {
           {/* Main Title */}
           <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-[56px] font-normal leading-[1.1] text-zinc-900 mb-3 tracking-tight">
             Modern Dentistry, <br />
-            <span className="italic font-normal text-[#DCA51B]">Personalized Care</span><span className="text-[#DCA51B]">.</span>
+            <span className="italic font-normal text-[#8C5D00]">Personalized Care</span><span className="text-[#8C5D00]">.</span>
           </h1>
 
           {/* Subtitle / Mission Statement */}
@@ -46,26 +48,108 @@ export const AboutHero: React.FC = () => {
           </p>
 
           {/* Centered Actions */}
-          <div className="flex flex-wrap items-center justify-center gap-3.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto px-4 sm:px-0">
             <Link 
-              to="/book" 
-              className="btn-gold-solid group cursor-pointer py-3 px-7 text-xs sm:text-sm font-bold tracking-wider shadow-lg shadow-[#DCA51B]/20 hover:shadow-xl hover:shadow-[#DCA51B]/30"
+              to={isAuthenticated ? '/book' : '/#contact'} 
+              className="btn-gold-solid group cursor-pointer py-3.5 px-6 sm:px-7 text-xs sm:text-sm font-bold tracking-wider shadow-lg shadow-[#DCA51B]/20 hover:shadow-xl hover:shadow-[#DCA51B]/30 flex items-center justify-center"
             >
-              <Calendar className="w-4 h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12" />
-              <span>BOOK A CONSULTATION</span>
+              <Calendar className="w-4 h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 mr-2" />
+              <span>{isAuthenticated ? 'BOOK A CONSULTATION' : 'SEND AN INQUIRY'}</span>
+            </Link>
+            <Link 
+              to="/services" 
+              className="btn-gold-luxury group cursor-pointer py-3.5 px-6 sm:px-7 text-xs sm:text-sm font-bold tracking-wider shadow-sm flex items-center justify-center"
+            >
+              <span>EXPLORE TREATMENTS</span>
             </Link>
           </div>
 
         </div>
 
         {/* 3. Architectural 3-Card Balanced Gallery */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-end mb-10 sm:mb-12">
+        {/* Mobile View: High-Impact Hero Showcase Card + 2-Column Clinical Details */}
+        <div className="block md:hidden mb-8 space-y-3.5">
+          {/* Featured Specialist Focal Card */}
+          <div className="rounded-3xl overflow-hidden relative border-2 border-[#DCA51B]/80 bg-white shadow-xl h-[330px] reveal-up">
+            <img 
+              src="/images/doctor-amit-kumar.webp" 
+              alt="Dr. Amit Kumar, Chief Dental Surgeon and Founder at Kush Dental Clinic" 
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              width="600"
+              height="700"
+              className="w-full h-full object-cover object-top"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+
+            {/* Bottom Inset Glass Pill */}
+            <div className="absolute bottom-3 left-3 right-3 bg-black/60 backdrop-blur-md p-3 rounded-2xl border border-white/20 shadow-lg flex items-center justify-between">
+              <div className="min-w-0 pr-2">
+                <div className="flex items-center gap-1.5">
+                  <p className="font-serif font-bold text-sm text-white truncate">Dr. Amit Kumar &amp; Team</p>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#DCA51B] shrink-0" />
+                </div>
+                <p className="text-[10px] text-zinc-300 font-sans mt-0.5 truncate">Chief Dental Surgeon &amp; Specialists</p>
+              </div>
+              <div className="text-[9px] font-bold uppercase tracking-wider text-[#DCA51B] bg-[#DCA51B]/20 border border-[#DCA51B]/40 px-2 py-0.5 rounded-full shrink-0">
+                Certified
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Column Compact Facility Cards */}
+          <div className="grid grid-cols-2 gap-3">
+            {/* Facility 1: Operatory */}
+            <div className="rounded-2xl overflow-hidden relative border border-[#E8E2D5] bg-white shadow-sm h-[140px] reveal-up">
+              <img 
+                src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?q=80&w=800&auto=format&fit=crop" 
+                alt="State of the Art Operatory Suite" 
+                loading="lazy"
+                decoding="async"
+                width="400"
+                height="280"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 text-white">
+                <p className="font-serif font-bold text-xs text-white leading-tight">Private Rooms</p>
+                <p className="text-[9.5px] text-zinc-200 font-sans mt-0.5 truncate">Gentle &amp; quiet care</p>
+              </div>
+            </div>
+
+            {/* Facility 2: Studio Lab */}
+            <div className="rounded-2xl overflow-hidden relative border border-[#E8E2D5] bg-white shadow-sm h-[140px] reveal-up">
+              <img 
+                src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?q=80&w=800&auto=format&fit=crop" 
+                alt="Biomimetic Ceramic Dental Studio" 
+                loading="lazy"
+                decoding="async"
+                width="400"
+                height="280"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none" />
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 text-white">
+                <p className="font-serif font-bold text-xs text-white leading-tight">Porcelain Lab</p>
+                <p className="text-[9.5px] text-zinc-200 font-sans mt-0.5 truncate">Custom veneers</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop View: Architectural 3-Card Balanced Gallery */}
+        <div className="hidden md:grid md:grid-cols-12 gap-5 lg:gap-6 items-end mb-10 sm:mb-12">
           
           {/* Card 1: Left - Operatory Suite (Span 4) */}
           <div className="md:col-span-4 rounded-3xl overflow-hidden relative group border border-[#E8E2D5] hover:border-[#DCA51B]/60 bg-white shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-500 ease-out h-[220px] sm:h-[280px] reveal-up">
             <img 
               src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?q=80&w=1200&auto=format&fit=crop" 
               alt="State of the Art Operatory Suite" 
+              loading="eager"
+              decoding="async"
+              width="800"
+              height="560"
               className="w-full h-full object-cover filter brightness-[0.96] contrast-[1.02] transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
@@ -80,8 +164,13 @@ export const AboutHero: React.FC = () => {
           {/* Card 2: Center - Chief Specialist Focal Portrait (Span 4, Featured) */}
           <div className="md:col-span-4 rounded-3xl overflow-hidden relative group border-2 border-[#DCA51B]/70 hover:border-[#DCA51B] bg-white shadow-xl hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-500 ease-out h-[280px] sm:h-[350px] md:h-[370px] -mt-0 md:-mt-3 reveal-up z-20">
             <img 
-              src="/images/doctor-amit-kumar.jpg" 
-              alt="Dr. Amit Kumar" 
+              src="/images/doctor-amit-kumar.webp" 
+              alt="Dr. Amit Kumar, Chief Dental Surgeon and Founder at Kush Dental Clinic" 
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              width="600"
+              height="740"
               className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
@@ -90,7 +179,7 @@ export const AboutHero: React.FC = () => {
             <div className="absolute bottom-4 left-3 right-3 bg-black/40 backdrop-blur-md p-3 rounded-2xl border border-white/25 shadow-xl flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h4 className="font-serif font-bold text-sm text-white">Dr. Amit Kumar &amp; Team</h4>
+                  <p className="font-serif font-bold text-sm text-white">Dr. Amit Kumar &amp; Team</p>
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#DCA51B]" />
                 </div>
                 <p className="text-[10px] text-zinc-300 font-sans mt-0.5">Licensed Dental Surgeons &amp; Specialists</p>
@@ -106,6 +195,10 @@ export const AboutHero: React.FC = () => {
             <img 
               src="https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?q=80&w=800&auto=format&fit=crop" 
               alt="Biomimetic Ceramic Dental Studio" 
+              loading="eager"
+              decoding="async"
+              width="800"
+              height="560"
               className="w-full h-full object-cover filter brightness-[0.96] contrast-[1.02] transition-transform duration-700 group-hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />

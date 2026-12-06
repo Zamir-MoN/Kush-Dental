@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -12,7 +12,8 @@ import {
   X, 
   ChevronRight,
   Sparkles,
-  Inbox
+  Inbox,
+  RefreshCw
 } from 'lucide-react';
 import { apiClient } from '../../lib/apiClient';
 
@@ -22,142 +23,207 @@ export interface NotificationItem {
   message: string;
   time: string;
   type: 'URGENT' | 'APPOINTMENT' | 'LEAD' | 'FOLLOWUP' | 'SYSTEM';
+  priority?: 'NORMAL' | 'HIGH' | 'URGENT';
   link: string;
   isRead: boolean;
-  timestamp: number;
+  createdAt: string;
+  entityType?: string;
+  entityId?: string;
 }
+
+interface NotificationApiResponse {
+  total: number;
+  unreadCount: number;
+  allCount?: number;
+  urgentCount?: number;
+  skip: number;
+  limit: number;
+  data: Array<{
+    id: string;
+    recipientId: string;
+    type: 'URGENT' | 'APPOINTMENT' | 'LEAD' | 'FOLLOWUP' | 'SYSTEM';
+    priority: 'NORMAL' | 'HIGH' | 'URGENT';
+    title: string;
+    message: string;
+    link: string | null;
+    isRead: boolean;
+    readAt: string | null;
+    isDismissed: boolean;
+    dismissedAt: string | null;
+    createdAt: string;
+    entityType: string | null;
+    entityId: string | null;
+  }>;
+}
+
+const formatRelativeTime = (isoString: string): string => {
+  try {
+    const date = new Date(isoString);
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay === 1) return 'Yesterday';
+    if (diffDay < 7) return `${diffDay}d ago`;
+
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  } catch {
+    return 'Recent';
+  }
+};
 
 export const NotificationCenter: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'ALL' | 'UNREAD' | 'URGENT'>('ALL');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [allCount, setAllCount] = useState<number>(0);
+  const [urgentCount, setUrgentCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [hasFetchError, setHasFetchError] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const requestIdRef = useRef<number>(0);
   const navigate = useNavigate();
 
-  // Storage keys for persisting user actions
-  const READ_STORAGE_KEY = 'kush_read_notifications_v1';
-  const DISMISSED_STORAGE_KEY = 'kush_dismissed_notifications_v1';
+  const tabsList: Array<'ALL' | 'UNREAD' | 'URGENT'> = ['ALL', 'UNREAD', 'URGENT'];
 
-  const getStoredIds = (key: string): string[] => {
-    try {
-      const stored = localStorage.getItem(key);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setIsOpen(true);
+      setTimeout(() => {
+        const activeTabBtn = dropdownRef.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+        activeTabBtn?.focus();
+      }, 40);
     }
   };
 
-  const saveStoredIds = (key: string, ids: string[]) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(ids));
-    } catch (e) {
-      console.error(e);
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIndex = tabsList.indexOf(activeTab);
+    if (currentIndex === -1) return;
+
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextTab = tabsList[(currentIndex + 1) % tabsList.length];
+      setActiveTab(nextTab);
+      setTimeout(() => {
+        dropdownRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${nextTab}"]`)?.focus();
+      }, 10);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevTab = tabsList[(currentIndex - 1 + tabsList.length) % tabsList.length];
+      setActiveTab(prevTab);
+      setTimeout(() => {
+        dropdownRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${prevTab}"]`)?.focus();
+      }, 10);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveTab(tabsList[0]);
+      setTimeout(() => {
+        dropdownRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${tabsList[0]}"]`)?.focus();
+      }, 10);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveTab(tabsList[tabsList.length - 1]);
+      setTimeout(() => {
+        dropdownRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${tabsList[tabsList.length - 1]}"]`)?.focus();
+      }, 10);
     }
   };
 
-  const fetchLiveNotifications = async () => {
+  const handleListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-notification-item]'));
+    if (!items.length) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    if (currentIndex === -1) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(currentIndex + 1) % items.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(currentIndex - 1 + items.length) % items.length]?.focus();
+    }
+  };
+
+  const fetchNotifications = useCallback(async (tab = activeTab) => {
+    const currentRequestId = ++requestIdRef.current;
+
     try {
-      const readIds = new Set(getStoredIds(READ_STORAGE_KEY));
-      const dismissedIds = new Set(getStoredIds(DISMISSED_STORAGE_KEY));
+      const response = await apiClient<NotificationApiResponse>(
+        `/api/v1/notifications?tab=${tab}&limit=50`
+      );
 
-      const items: NotificationItem[] = [];
+      // Discard results if a newer request was dispatched while this was in flight
+      if (currentRequestId !== requestIdRef.current) return;
 
-      // 1. Fetch Dashboard summary to get real-time clinical queues
-      try {
-        const dashData = await apiClient<any>('/api/v1/dashboard');
-        
-        // Urgent Visits
-        const urgentCount = dashData?.summary?.urgentVisits ?? 0;
-        if (urgentCount > 0) {
-          items.push({
-            id: 'urgent-active-alert',
-            title: 'Active Urgent Visits',
-            message: `${urgentCount} urgent patient visit(s) requiring immediate clinical triage.`,
-            time: 'Live',
-            type: 'URGENT',
-            link: '/staff/urgent-visits',
-            isRead: readIds.has('urgent-active-alert'),
-            timestamp: Date.now() - 60000,
-          });
+      if (response && Array.isArray(response.data)) {
+        const formattedItems: NotificationItem[] = response.data.map(item => ({
+          id: item.id,
+          title: item.title,
+          message: item.message,
+          time: formatRelativeTime(item.createdAt),
+          type: item.type,
+          priority: item.priority,
+          link: item.link || '/staff/dashboard',
+          isRead: item.isRead,
+          createdAt: item.createdAt,
+          entityType: item.entityType || undefined,
+          entityId: item.entityId || undefined
+        }));
+
+        setNotifications(formattedItems);
+
+        // Update independent global counters from server response
+        if (typeof response.unreadCount === 'number') {
+          setUnreadCount(response.unreadCount);
         }
 
-        // Requested Appointments
-        const requestedApts = dashData?.requestedAppointments || [];
-        requestedApts.forEach((apt: any, idx: number) => {
-          const patientName = apt.patient?.fullName || apt.guestName || 'Guest Patient';
-          const treatment = apt.treatment || 'Consultation';
-          const aptId = `apt-req-${apt.id || idx}`;
-          items.push({
-            id: aptId,
-            title: 'New Appointment Request',
-            message: `${patientName} requested booking for ${treatment}.`,
-            time: 'Recent',
-            type: 'APPOINTMENT',
-            link: `/staff/appointments/${apt.id}`,
-            isRead: readIds.has(aptId),
-            timestamp: Date.now() - (idx + 1) * 300000,
-          });
-        });
-
-        // Inbound Leads
-        const newLeads = dashData?.summary?.newLeads ?? 0;
-        if (newLeads > 0) {
-          items.push({
-            id: 'leads-inbound-alert',
-            title: 'New Patient Leads',
-            message: `${newLeads} new prospective patient inquiry received from booking website.`,
-            time: 'Today',
-            type: 'LEAD',
-            link: '/staff/leads',
-            isRead: readIds.has('leads-inbound-alert'),
-            timestamp: Date.now() - 900000,
-          });
+        if (typeof response.allCount === 'number') {
+          setAllCount(response.allCount);
+        } else if (tab === 'ALL') {
+          setAllCount(typeof response.total === 'number' ? response.total : formattedItems.length);
         }
 
-        // Open Follow-ups
-        const openFollowUps = dashData?.summary?.openFollowUps ?? 0;
-        if (openFollowUps > 0) {
-          items.push({
-            id: 'followups-open-alert',
-            title: 'Patient Follow-ups Due',
-            message: `${openFollowUps} patient contact(s) scheduled for post-care follow-up.`,
-            time: 'Today',
-            type: 'FOLLOWUP',
-            link: '/staff/contacts?status=OPEN',
-            isRead: readIds.has('followups-open-alert'),
-            timestamp: Date.now() - 1800000,
-          });
+        if (typeof response.urgentCount === 'number') {
+          setUrgentCount(response.urgentCount);
+        } else if (tab === 'ALL') {
+          setUrgentCount(
+            formattedItems.filter(item => item.type === 'URGENT' || item.priority === 'URGENT').length
+          );
         }
-      } catch (err) {
-        console.warn('Dashboard fetch for notifications skipped, loading defaults:', err);
+
+        setHasFetchError(false);
       }
-
-      // Add System Security Notice
-      items.push({
-        id: 'system-hipaa-audit',
-        title: 'Clinical Audit Trail',
-        message: 'Daily encrypted access log verified and HIPAA compliant.',
-        time: 'Today',
-        type: 'SYSTEM',
-        link: '/staff/dashboard',
-        isRead: readIds.has('system-hipaa-audit'),
-        timestamp: Date.now() - 3600000,
-      });
-
-      // Filter out dismissed items
-      const activeItems = items.filter(item => !dismissedIds.has(item.id));
-      setNotifications(activeItems);
-    } catch (e) {
-      console.error('Failed to process notifications:', e);
+    } catch (err) {
+      if (currentRequestId !== requestIdRef.current) return;
+      console.warn('Failed to fetch live notifications from server; retaining cached queue:', err);
+      setHasFetchError(true);
+    } finally {
+      if (currentRequestId === requestIdRef.current) {
+        setIsLoading(false);
+      }
     }
-  };
+  }, [activeTab]);
 
+  // Initial load and tab changes
   useEffect(() => {
-    fetchLiveNotifications();
-    // Refresh periodically every 90 seconds
-    const interval = setInterval(fetchLiveNotifications, 90000);
+    fetchNotifications(activeTab);
+  }, [activeTab, fetchNotifications]);
+
+  // 30-second polling interval
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchNotifications(activeTab);
+    }, 30000);
+
     return () => clearInterval(interval);
-  }, []);
+  }, [activeTab, fetchNotifications]);
 
   // Close when clicking outside
   useEffect(() => {
@@ -167,50 +233,99 @@ export const NotificationCenter: React.FC = () => {
       }
     };
 
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isOpen) {
+        event.preventDefault();
+        setIsOpen(false);
+      }
+    };
+
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
 
-  const markAllAsRead = () => {
-    const allIds = notifications.map(n => n.id);
-    const existing = new Set(getStoredIds(READ_STORAGE_KEY));
-    allIds.forEach(id => existing.add(id));
-    saveStoredIds(READ_STORAGE_KEY, Array.from(existing));
+  const markAllAsRead = async () => {
+    const previousNotifications = [...notifications];
+    const previousUnread = unreadCount;
+
+    // Optimistic UI update
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+    setUnreadCount(0);
+
+    try {
+      await apiClient('/api/v1/notifications/read-all', { method: 'POST' });
+    } catch (err) {
+      console.error('Failed to mark all as read on server; reverting:', err);
+      setNotifications(previousNotifications);
+      setUnreadCount(previousUnread);
+    }
   };
 
-  const markSingleAsRead = (id: string) => {
-    const existing = new Set(getStoredIds(READ_STORAGE_KEY));
-    existing.add(id);
-    saveStoredIds(READ_STORAGE_KEY, Array.from(existing));
+  const markSingleAsRead = async (id: string) => {
+    const target = notifications.find(n => n.id === id);
+    if (!target || target.isRead) return;
+
+    // Optimistic UI update
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
+    setUnreadCount(prev => Math.max(0, prev - 1));
+
+    try {
+      await apiClient(`/api/v1/notifications/${id}/read`, { method: 'PATCH' });
+    } catch (err) {
+      console.error(`Failed to mark notification ${id} as read; reverting:`, err);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: false } : n));
+      setUnreadCount(prev => prev + 1);
+    }
   };
 
-  const dismissNotification = (e: React.MouseEvent, id: string) => {
+  const dismissNotification = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    const existing = new Set(getStoredIds(DISMISSED_STORAGE_KEY));
-    existing.add(id);
-    saveStoredIds(DISMISSED_STORAGE_KEY, Array.from(existing));
+
+    const previousNotifications = [...notifications];
+    const previousAll = allCount;
+    const previousUnread = unreadCount;
+    const previousUrgent = urgentCount;
+
+    const target = notifications.find(n => n.id === id);
+    const wasUnread = target ? !target.isRead : false;
+    const wasUrgent = target ? (target.type === 'URGENT' || target.priority === 'URGENT') : false;
+
+    // Optimistic UI update
     setNotifications(prev => prev.filter(n => n.id !== id));
+    setAllCount(prev => Math.max(0, prev - 1));
+    if (wasUnread) {
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    }
+    if (wasUrgent) {
+      setUrgentCount(prev => Math.max(0, prev - 1));
+    }
+
+    try {
+      await apiClient(`/api/v1/notifications/${id}/dismiss`, { method: 'PATCH' });
+    } catch (err) {
+      console.error(`Failed to dismiss notification ${id}; reverting:`, err);
+      setNotifications(previousNotifications);
+      setAllCount(previousAll);
+      setUnreadCount(previousUnread);
+      setUrgentCount(previousUrgent);
+    }
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
-    markSingleAsRead(item.id);
+    if (!item.isRead) {
+      markSingleAsRead(item.id);
+    }
     setIsOpen(false);
-    navigate(item.link);
+    if (item.link) {
+      navigate(item.link);
+    }
   };
-
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-
-  const filteredNotifications = notifications.filter(item => {
-    if (activeTab === 'UNREAD') return !item.isRead;
-    if (activeTab === 'URGENT') return item.type === 'URGENT';
-    return true;
-  });
 
   const getTypeIcon = (type: NotificationItem['type']) => {
     switch (type) {
@@ -253,9 +368,12 @@ export const NotificationCenter: React.FC = () => {
       {/* Neumorphic Bell Trigger Button */}
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-10 h-10 rounded-2xl bg-[#FAF7F2] shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] hover:shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] active:shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] border border-white/80 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer relative group"
+        onKeyDown={handleTriggerKeyDown}
+        className="w-10 h-10 rounded-2xl bg-[#FAF7F2] shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] hover:shadow-[6px_6px_14px_#E5DFD3,-6px_-6px_14px_#FFFFFF] active:shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] border border-white/80 flex items-center justify-center text-slate-600 hover:text-slate-900 transition-all cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC95FF]"
         title="Notifications"
         aria-label="View clinic notifications"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
       >
         <Bell 
           size={18} 
@@ -306,7 +424,15 @@ export const NotificationCenter: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 font-medium">Real-time clinical queue updates</p>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="text-[11px] text-slate-500 font-medium">Real-time clinical queue updates</p>
+                      {hasFetchError && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 font-bold bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200" title="Server sync issue. Cached notifications retained.">
+                          <RefreshCw size={10} className="animate-spin" />
+                          <span>reconnecting...</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -331,19 +457,25 @@ export const NotificationCenter: React.FC = () => {
               </div>
 
               {/* Filter Tabs */}
-              <div className="px-4 py-2 border-b border-[#E8E2D5]/70 bg-[#FAF7F2] flex items-center gap-1.5">
+              <div 
+                aria-label="Notification filter tabs"
+                onKeyDown={handleTabKeyDown}
+                className="px-4 py-2 border-b border-[#E8E2D5]/70 bg-[#FAF7F2] flex items-center gap-1.5"
+              >
                 {(['ALL', 'UNREAD', 'URGENT'] as const).map(tab => {
                   const count = tab === 'ALL' 
-                    ? notifications.length 
+                    ? allCount 
                     : tab === 'UNREAD' 
                     ? unreadCount 
-                    : notifications.filter(n => n.type === 'URGENT').length;
+                    : urgentCount;
                   
                   return (
                     <button
                       key={tab}
+                      type="button"
+                      data-tab={tab}
                       onClick={() => setActiveTab(tab)}
-                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC95FF] ${
                         activeTab === tab
                           ? 'bg-[#FAF7F2] text-[#7C3AED] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
@@ -364,10 +496,16 @@ export const NotificationCenter: React.FC = () => {
 
               {/* Notification Items List */}
               <div 
+                onKeyDown={handleListKeyDown}
                 className="divide-y divide-[#E8E2D5]/60 max-h-[360px] overflow-y-auto portal-notifications-scroll overscroll-contain bg-[#FAF7F2] pr-0.5"
                 data-lenis-prevent
               >
-                {filteredNotifications.length === 0 ? (
+                {isLoading && notifications.length === 0 ? (
+                  <div className="py-12 px-6 text-center text-slate-400">
+                    <RefreshCw size={20} className="animate-spin mx-auto mb-2 text-[#7C3AED]" />
+                    <p className="text-xs font-bold text-slate-600">Loading notifications...</p>
+                  </div>
+                ) : notifications.length === 0 ? (
                   <div className="py-12 px-6 text-center">
                     <div className="w-12 h-12 rounded-2xl bg-[#FAF7F2] shadow-[inset_2px_2px_5px_#E5DFD3,inset_-2px_-2px_5px_#FFFFFF] border border-white mx-auto flex items-center justify-center text-slate-400 mb-3">
                       <Inbox size={22} />
@@ -382,11 +520,19 @@ export const NotificationCenter: React.FC = () => {
                     </p>
                   </div>
                 ) : (
-                  filteredNotifications.map(item => (
+                  notifications.map(item => (
                     <div
                       key={item.id}
+                      data-notification-item
+                      tabIndex={0}
                       onClick={() => handleNotificationClick(item)}
-                      className={`group relative p-3.5 sm:p-4 hover:bg-white/80 active:bg-white transition-all cursor-pointer flex items-start gap-3 border-l-3 ${
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleNotificationClick(item);
+                        }
+                      }}
+                      className={`group relative p-3.5 sm:p-4 hover:bg-white/80 active:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DC95FF] transition-all cursor-pointer flex items-start gap-3 border-l-3 ${
                         !item.isRead 
                           ? 'border-l-[#7C3AED] bg-white/40' 
                           : 'border-l-transparent'

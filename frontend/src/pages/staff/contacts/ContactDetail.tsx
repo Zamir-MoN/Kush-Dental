@@ -4,6 +4,9 @@ import { apiClient } from '../../../lib/apiClient';
 import { Phone, Calendar, Clock, ArrowLeft, CheckCircle2, FileText, Loader2, AlertCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { formatDateTime } from '../../../lib/formatters';
+import { FamilyConfirmationModal } from '../../../components/modals/FamilyConfirmationModal';
+import type { FamilyConfirmationData } from '../../../components/modals/FamilyConfirmationModal';
+import { useConfirm } from '../../../context/DialogContext';
 
 interface ContactResponse {
   id: string;
@@ -22,7 +25,7 @@ interface ContactResponse {
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   OPEN: ['OPEN', 'IN_PROGRESS', 'CONTACTED', 'COMPLETED', 'CANCELLED'],
   IN_PROGRESS: ['IN_PROGRESS', 'CONTACTED', 'COMPLETED', 'NO_RESPONSE', 'CANCELLED'],
-  CONTACTED: ['CONTACTED', 'COMPLETED', 'NO_RESPONSE', 'IN_PROGRESS'],
+  CONTACTED: ['CONTACTED', 'COMPLETED', 'NO_RESPONSE', 'IN_PROGRESS', 'CANCELLED'],
   COMPLETED: ['COMPLETED'],
   NO_RESPONSE: ['NO_RESPONSE'],
   CANCELLED: ['CANCELLED'],
@@ -37,6 +40,7 @@ interface ContactDetailProps {
 export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
   const [contact, setContact] = useState<ContactResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -45,6 +49,12 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
   const { user } = useAuth();
   const [isDeleting, setIsDeleting] = useState(false);
   const [isConverting, setIsConverting] = useState(false);
+
+  // Family Confirmation State
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [familyModalData, setFamilyModalData] = useState<FamilyConfirmationData | null>(null);
+  const [familyModalError, setFamilyModalError] = useState<string | null>(null);
+  const [confirmingFamily, setConfirmingFamily] = useState(false);
 
   // Form State
   const [status, setStatus] = useState('');
@@ -75,6 +85,22 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
     if (id) fetchContact();
   }, [id]);
 
+  const isUrgent = isUrgentQueue || contact?.priority === 'URGENT' || contact?.source === 'URGENT_VISIT';
+
+  const navigateToAppointmentBooking = (patient: { id: string; fullName: string; phone: string; email?: string }) => {
+    navigate(`/staff/appointments/new?patientId=${patient.id}&category=URGENT_VISIT&contactId=${id}`, {
+      state: {
+        prefill: {
+          patientId: patient.id,
+          patient: patient,
+          category: 'URGENT_VISIT',
+          treatment: contact?.lead?.desiredTreatment || 'Urgent Dental Care',
+          contactId: id,
+        }
+      }
+    });
+  };
+
   const handleConvertLead = async () => {
     if (!contact?.lead?.id) return;
     try {
@@ -87,13 +113,103 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
       setStatus(res.status);
       setSuccessMsg('Lead successfully converted to Patient.');
     } catch (err: any) {
+      if (err.status === 409) {
+        const detail = err.details?.detail;
+        if (detail && detail.code === "EXISTING_FAMILY_FOUND") {
+          setFamilyModalData(detail);
+          setFamilyModalError(null);
+          setShowFamilyModal(true);
+          return;
+        }
+        if (detail && detail.code === "AMBIGUOUS_LEGACY_FAMILY") {
+          setError(detail.message || 'Multiple historical records share this phone number. Please review existing patients.');
+          return;
+        }
+        if (detail && detail.code === "PATIENT_ALREADY_EXISTS") {
+          setError(detail.message || 'Patient already exists with this phone number and name.');
+          return;
+        }
+      }
       setError(err.message || 'Failed to convert lead');
     } finally {
       setIsConverting(false);
     }
   };
 
+  const handleCreateAppointment = async () => {
+    if (contact?.patient) {
+      navigateToAppointmentBooking(contact.patient);
+      return;
+    }
+
+    if (contact?.lead?.id) {
+      try {
+        setIsConverting(true);
+        setError(null);
+        setSuccessMsg(null);
+        await apiClient(`/api/v1/leads/${contact.lead.id}/convert`, { method: 'POST' });
+        const res = await apiClient<ContactResponse>(`/api/v1/contacts/${id}`);
+        setContact(res);
+        setStatus(res.status);
+        if (res.patient) {
+          navigateToAppointmentBooking(res.patient);
+        } else {
+          setError('Patient conversion succeeded, but patient record could not be loaded.');
+        }
+      } catch (err: any) {
+        if (err.status === 409) {
+          const detail = err.details?.detail;
+          if (detail && detail.code === "EXISTING_FAMILY_FOUND") {
+            setFamilyModalData(detail);
+            setFamilyModalError(null);
+            setShowFamilyModal(true);
+            return;
+          }
+          if (detail && detail.code === "AMBIGUOUS_LEGACY_FAMILY") {
+            setError(detail.message || 'Multiple historical records share this phone number. Please review existing patients.');
+            return;
+          }
+          if (detail && detail.code === "PATIENT_ALREADY_EXISTS") {
+            setError(detail.message || 'Patient already exists with this phone number and name.');
+            return;
+          }
+        }
+        setError(err.message || 'Failed to convert lead to patient before booking');
+      } finally {
+        setIsConverting(false);
+      }
+    }
+  };
+
+  const handleConfirmFamilyAddition = async () => {
+    if (!contact?.lead?.id || !familyModalData) return;
+    try {
+      setConfirmingFamily(true);
+      setFamilyModalError(null);
+      await apiClient(`/api/v1/leads/${contact.lead.id}/convert`, {
+        method: 'POST',
+        data: {
+          confirmExistingFamily: true,
+          familyId: familyModalData.familyId
+        }
+      });
+      const res = await apiClient<ContactResponse>(`/api/v1/contacts/${id}`);
+      setContact(res);
+      setStatus(res.status);
+      setShowFamilyModal(false);
+      setSuccessMsg('Lead successfully converted and added to existing family.');
+      if (res.patient) {
+        navigateToAppointmentBooking(res.patient);
+      }
+    } catch (err: any) {
+      setFamilyModalError(err.details?.detail || err.message || 'Failed to add patient to family');
+    } finally {
+      setConfirmingFamily(false);
+    }
+  };
+
   const handleSave = async () => {
+    if (isSaving) return;
     try {
       setIsSaving(true);
       setError(null);
@@ -103,7 +219,7 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
       
       // Validation for terminal state outcome
       if (status !== contact?.status && TERMINAL_STATES.includes(status) && !trimmedOutcome) {
-        setError('Outcome is required when moving to a terminal state.');
+        setError(`Outcome is required when marking request as ${status === 'CANCELLED' ? 'Cancelled (reason)' : 'Completed'}.`);
         setIsSaving(false);
         return;
       }
@@ -112,36 +228,56 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
       if (status !== contact?.status) {
         await apiClient(`/api/v1/contacts/${id}/status`, {
           method: 'PATCH',
-          body: JSON.stringify({ status, outcome: trimmedOutcome || null })
+          data: { status, outcome: trimmedOutcome || null }
         });
       }
       
       // 2. Generic update
-      const updateData = {
+      const isTerminal = TERMINAL_STATES.includes(status);
+      const updateData: any = {
         notes: notes.trim() || null,
         outcome: trimmedOutcome || null,
-        nextFollowUpAt: nextFollowUpAt ? new Date(nextFollowUpAt).toISOString() : null
       };
+      if (!isUrgent) {
+        updateData.nextFollowUpAt = isTerminal ? null : (nextFollowUpAt ? new Date(nextFollowUpAt).toISOString() : null);
+      }
 
       const res = await apiClient<ContactResponse>(`/api/v1/contacts/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify(updateData),
+        data: updateData,
       });
 
       setContact(res);
       setStatus(res.status);
-      if (!res.nextFollowUpAt) setNextFollowUpAt('');
+      setNotes(res.notes || '');
+      setOutcome(res.outcome || '');
+      if (!isUrgent && res.nextFollowUpAt) {
+        const date = new Date(res.nextFollowUpAt);
+        date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+        setNextFollowUpAt(date.toISOString().slice(0, 16));
+      } else if (!isUrgent) {
+        setNextFollowUpAt('');
+      }
       
-      setSuccessMsg('Follow-up updated successfully.');
+      setSuccessMsg(isUrgent ? 'Urgent request updated successfully.' : 'Follow-up updated successfully.');
     } catch (err: any) {
-      setError(err.message || 'Failed to update follow-up');
+      const msg = typeof err.details?.detail === 'string'
+        ? err.details.detail
+        : (err.message || 'Failed to update follow-up');
+      setError(msg);
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!window.confirm('Are you sure you want to soft-delete this follow-up?')) {
+    const ok = await confirm({
+      title: 'Delete Follow-up',
+      message: 'Are you sure you want to soft-delete this follow-up record?',
+      confirmText: 'Delete Follow-up',
+      variant: 'danger',
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -180,11 +316,11 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
   return (
     <div className="space-y-4 sm:space-y-6 max-w-4xl mx-auto pb-12">
       <button
-        onClick={() => navigate(isUrgentQueue ? '/staff/urgent-visits' : '/staff/contacts')}
+        onClick={() => navigate(isUrgent ? '/staff/appointments?tab=urgent-requests' : '/staff/contacts')}
         className="group flex items-center text-xs sm:text-sm font-semibold text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4 mr-1 transition-transform group-hover:-translate-x-0.5" />
-        Back to {isUrgentQueue ? 'Urgent Queue' : 'List'}
+        Back to {isUrgent ? 'Pending Requests' : 'List'}
       </button>
 
       {successMsg && (
@@ -236,7 +372,7 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
                 </div>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 items-center">
               {!contact?.patient && contact?.lead && (
                 <button
                   onClick={handleConvertLead}
@@ -247,16 +383,15 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
                   Convert Lead to Patient
                 </button>
               )}
-              {!contact?.appointment && contact?.patient && (
-                <button
-                  onClick={() => navigate(`/staff/appointments/new?patientId=${contact.patient?.id}`)}
-                  className="flex items-center px-4 py-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] text-[#141518] rounded-xl shadow-xs hover:shadow-md transition-all active:scale-95 cursor-pointer"
-                >
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Create Appointment
-                </button>
-              )}
-              {user?.role === 'DOCTOR' && (
+              <button
+                onClick={handleCreateAppointment}
+                disabled={isConverting}
+                className="flex items-center px-4 py-2 text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] text-[#141518] rounded-xl shadow-xs hover:shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-75"
+              >
+                {isConverting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Calendar className="w-4 h-4 mr-2" />}
+                Create Appointment
+              </button>
+              {!isUrgent && user?.role === 'DOCTOR' && (
                 <button
                   onClick={handleDelete}
                   disabled={isDeleting}
@@ -274,7 +409,9 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
             {/* Left Column: Form Controls */}
             <div className="space-y-4 sm:space-y-5">
-              <h3 className="text-sm sm:text-base font-bold text-zinc-900 border-b border-[#E8E2D5] pb-2">Follow-up Details</h3>
+              <h3 className="text-sm sm:text-base font-bold text-zinc-900 border-b border-[#E8E2D5] pb-2">
+                {isUrgent ? 'Urgent Request Details' : 'Follow-up Details'}
+              </h3>
               
               <div>
                 <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">Status</label>
@@ -293,16 +430,18 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">Next Follow-up At</label>
-                <input
-                  type="datetime-local"
-                  value={nextFollowUpAt}
-                  onChange={(e) => setNextFollowUpAt(e.target.value)}
-                  disabled={TERMINAL_STATES.includes(status)}
-                  className="w-full px-3.5 py-2.5 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] disabled:bg-zinc-100 transition-all"
-                />
-              </div>
+              {!isUrgent && (
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">Next Follow-up At</label>
+                  <input
+                    type="datetime-local"
+                    value={nextFollowUpAt}
+                    onChange={(e) => setNextFollowUpAt(e.target.value)}
+                    disabled={TERMINAL_STATES.includes(status)}
+                    className="w-full px-3.5 py-2.5 bg-[#FAF7F2] border border-[#E2DACB] rounded-xl text-sm text-zinc-900 focus:ring-2 focus:ring-[#DCA51B]/30 focus:border-[#DCA51B] disabled:bg-zinc-100 transition-all"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">Internal Notes</label>
@@ -335,7 +474,7 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : (
                     <CheckCircle2 size={16} className="transition-transform duration-300 group-hover:scale-125" />
                   )}
-                  <span>Save Follow-up</span>
+                  <span>{isUrgent ? 'Save Request' : 'Save Follow-up'}</span>
                 </button>
               </div>
             </div>
@@ -394,6 +533,18 @@ export const ContactDetail = ({ isUrgentQueue = false }: ContactDetailProps) => 
           </div>
         </div>
       </div>
+
+      <FamilyConfirmationModal
+        isOpen={showFamilyModal}
+        data={familyModalData}
+        isLoading={confirmingFamily}
+        error={familyModalError}
+        onConfirm={handleConfirmFamilyAddition}
+        onCancel={() => {
+          setShowFamilyModal(false);
+          setFamilyModalError(null);
+        }}
+      />
     </div>
   );
 };

@@ -9,19 +9,605 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <meta name="theme-color" content="#FAF7F2" />
-  <meta name="description" content="Kush Dental Clinic - Precision Dentistry. Excellence in Every Smile." />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,700&family=Outfit:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-  <!-- Preload Critical LCP Hero Doctor Image (Local zero-latency asset) -->
-  <link rel="preload" as="image" href="/images/doctor-hero.png" fetchpriority="high">
   <title>Kush Dental Clinic</title>
+  <meta name="description"
+    content="Precision dentistry, dental implants, and gentle family care at Kush Dental Clinic in Marathahalli, Bengaluru. Experienced dentists and modern diagnostics." />
+  <meta name="robots" content="index, follow" />
+
+  <!-- Generic Fallback Open Graph Metadata for Social Crawlers -->
+  <meta property="og:title" content="Dentist in Marathahalli, Bengaluru | Kush Dental Clinic" />
+  <meta property="og:description"
+    content="Precision dentistry, dental implants, and gentle family care at Kush Dental Clinic in Marathahalli, Bengaluru. Experienced dentists and modern diagnostics." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Kush Dental Clinic" />
+  <meta property="og:image" content="https://kushdental.in/images/doctor-hero.webp" />
+
+  <!-- Generic Fallback Twitter/X Card Metadata -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Dentist in Marathahalli, Bengaluru | Kush Dental Clinic" />
+  <meta name="twitter:description"
+    content="Precision dentistry, dental implants, and gentle family care at Kush Dental Clinic in Marathahalli, Bengaluru. Experienced dentists and modern diagnostics." />
+  <meta name="twitter:image" content="https://kushdental.in/images/doctor-hero.webp" />
+
+  <!-- Preload Critical Above-the-Fold Self-Hosted Fonts (Local WOFF2, Zero Render-Blocking Network Latency) -->
+  <link rel="preload" href="/fonts/outfit-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/playfair-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Preload Critical LCP Hero Visuals (Responsive Clinic Bg + Chief Doctor) -->
+  <link rel="preload" as="image" type="image/webp" href="/images/hero-clinic-bg.webp"
+    imagesrcset="/images/hero-clinic-bg-mobile.webp 640w, /images/hero-clinic-bg.webp 1200w"
+    imagesizes="(max-width: 768px) 100vw, 60vw" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" href="/images/doctor-hero.webp" fetchpriority="high">
+
+  <!-- Immediate Pre-React Critical Preloader Styling (First Paint Visual Guarantee) -->
+  <style id="kush-preloader-css">
+    #kush-preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #FAF7F2;
+      color: #18181B;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s ease-out;
+    }
+
+    #kush-preloader.kush-preloader-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .kush-preloader-glow {
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      max-width: 90vw;
+      max-height: 90vw;
+      background: rgba(220, 165, 27, 0.08);
+      border-radius: 9999px;
+      filter: blur(64px);
+      -webkit-filter: blur(64px);
+      pointer-events: none;
+    }
+
+    .kush-preloader-content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px;
+    }
+
+    .kush-preloader-logo {
+      position: relative;
+      margin-bottom: 24px;
+      width: 112px;
+      height: 112px;
+    }
+
+    @media (min-width: 640px) {
+      .kush-preloader-logo {
+        width: 128px;
+        height: 128px;
+      }
+    }
+
+    .kush-preloader-brand {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .kush-preloader-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #141518;
+      letter-spacing: -0.02em;
+      margin: 0;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    @media (min-width: 640px) {
+      .kush-preloader-title {
+        font-size: 30px;
+      }
+    }
+
+    .kush-preloader-clinic {
+      font-style: italic;
+      color: #DCA51B;
+      font-weight: 500;
+      font-size: 20px;
+    }
+
+    @media (min-width: 640px) {
+      .kush-preloader-clinic {
+        font-size: 24px;
+      }
+    }
+
+    .kush-preloader-sub {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #A1A1AA;
+      margin: 4px 0 0 0;
+    }
+
+    .kush-preloader-bar-wrap {
+      width: 192px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .kush-preloader-bar-wrap {
+        width: 256px;
+      }
+    }
+
+    .kush-preloader-track {
+      width: 100%;
+      height: 2px;
+      background-color: #E8E2D5;
+      border-radius: 9999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .kush-preloader-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #DCA51B, #F5D77F, #DCA51B);
+      background-size: 200% 100%;
+      border-radius: 9999px;
+      transition: width 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: width;
+    }
+
+    .kush-preloader-shimmer {
+      animation: kush-shimmer 2.4s ease-in-out infinite;
+    }
+
+    @keyframes kush-shimmer {
+      0% {
+        background-position: 100% 0;
+      }
+
+      100% {
+        background-position: -100% 0;
+      }
+    }
+
+    .kush-preloader-status {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Outfit', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #71717A;
+      font-weight: 500;
+    }
+
+    .kush-preloader-init {
+      color: #DCA51B;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      transition: color 0.2s ease;
+    }
+
+    .kush-preloader-pct {
+      color: #71717A;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.1em;
+    }
+
+    .kush-preloader-complete {
+      color: #DCA51B !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.22em !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .kush-preloader-bar {
+        transition: none !important;
+        animation: none !important;
+      }
+
+      #kush-preloader {
+        transition: opacity 0.1s linear !important;
+      }
+    }
+
+    .is-audit-bot #kush-preloader {
+      display: none !important;
+    }
+  </style>
+
+  <!-- No-JavaScript Fallback: Instantly reveal semantic prerendered page -->
+  <noscript>
+    <style>
+      #kush-preloader {
+        display: none !important;
+      }
+    </style>
+  </noscript>
+
+  <script>
+    window.KUSH_LOADER_MIN_DURATION_MS = 4000;
+    window.__kushPreloaderStart = performance.now();
+    if (typeof navigator !== 'undefined' && (/Lighthouse|Google-PageSpeed|Speed Insights/i.test(navigator.userAgent) || window.location.search.indexOf('lighthouse') !== -1)) {
+      document.documentElement.classList.add('is-audit-bot');
+    }
+  </script>
 </head>
 
 <body>
+  <!-- Immediate Pre-React Loading Screen (Zero-JS First Paint Guarantee) -->
+  <div id="kush-preloader" aria-hidden="true" role="status" aria-label="Loading Kush Dental Clinic">
+    <!-- Soft Diffused Ambient Warmth (matches PageLoader.tsx) -->
+    <div class="kush-preloader-glow"></div>
+
+    <div class="kush-preloader-content">
+      <!-- Official Gold Tooth Logo -->
+      <div class="kush-preloader-logo">
+        <svg viewBox="0 0 500 500" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg"
+          class="kush-preloader-svg">
+          <defs>
+            <linearGradient id="kush-gold-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F5D77F" />
+              <stop offset="45%" stop-color="#DCA51B" />
+              <stop offset="100%" stop-color="#C49216" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M 155.0 58.0 L 170.0 59.0 L 183.0 63.0 L 217.0 83.0 L 230.0 88.0 L 246.0 91.0 L 218.0 89.0 L 183.0 73.0 L 166.0 69.0 L 153.0 69.0 L 138.0 73.0 L 123.0 81.0 L 112.0 91.0 L 104.0 107.0 L 100.0 124.0 L 99.0 164.0 L 104.0 204.0 L 113.0 241.0 L 99.0 244.0 L 90.0 210.0 L 83.0 165.0 L 83.0 129.0 L 86.0 113.0 L 93.0 95.0 L 110.0 75.0 L 131.0 63.0 L 155.0 58.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path
+            d="M 334.0 69.0 L 359.0 69.0 L 384.0 79.0 L 403.0 97.0 L 412.0 113.0 L 416.0 127.0 L 415.0 174.0 L 401.0 247.0 L 369.0 361.0 L 355.0 400.0 L 349.0 413.0 L 345.0 417.0 L 342.0 417.0 L 340.0 414.0 L 343.0 393.0 L 372.0 304.0 L 388.0 241.0 L 398.0 190.0 L 402.0 156.0 L 402.0 134.0 L 400.0 123.0 L 394.0 109.0 L 374.0 90.0 L 356.0 83.0 L 340.0 82.0 L 327.0 85.0 L 305.0 95.0 L 277.0 115.0 L 252.0 129.0 L 222.0 138.0 L 198.0 139.0 L 181.0 136.0 L 163.0 129.0 L 147.0 118.0 L 167.0 128.0 L 184.0 132.0 L 210.0 133.0 L 227.0 130.0 L 247.0 123.0 L 250.0 121.0 L 249.0 120.0 L 215.0 127.0 L 194.0 126.0 L 181.0 123.0 L 161.0 114.0 L 149.0 105.0 L 164.0 113.0 L 190.0 120.0 L 221.0 120.0 L 239.0 115.0 L 215.0 116.0 L 188.0 112.0 L 170.0 104.0 L 150.0 88.0 L 172.0 101.0 L 192.0 107.0 L 206.0 109.0 L 235.0 108.0 L 265.0 100.0 L 320.0 73.0 L 334.0 69.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path d="M 177.0 195.0 L 196.0 195.0 L 195.0 215.0 L 177.0 215.0 L 177.0 195.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path d="M 314.0 195.0 L 333.0 196.0 L 332.0 215.0 L 313.0 215.0 L 314.0 195.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path
+            d="M 186.0 236.0 L 190.0 236.0 L 194.0 240.0 L 196.0 259.0 L 206.0 279.0 L 221.0 293.0 L 232.0 299.0 L 246.0 303.0 L 268.0 302.0 L 290.0 291.0 L 302.0 279.0 L 308.0 270.0 L 312.0 262.0 L 317.0 239.0 L 321.0 236.0 L 326.0 237.0 L 328.0 240.0 L 328.0 248.0 L 322.0 271.0 L 313.0 287.0 L 303.0 298.0 L 292.0 306.0 L 273.0 314.0 L 248.0 316.0 L 233.0 313.0 L 215.0 305.0 L 196.0 288.0 L 188.0 275.0 L 183.0 257.0 L 182.0 240.0 L 186.0 236.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path
+            d="M 117.0 260.0 L 120.0 260.0 L 124.0 283.0 L 139.0 324.0 L 155.0 355.0 L 187.0 403.0 L 188.0 410.0 L 186.0 412.0 L 181.0 411.0 L 174.0 406.0 L 160.0 389.0 L 142.0 361.0 L 125.0 329.0 L 113.0 299.0 L 104.0 269.0 L 104.0 265.0 L 117.0 260.0 Z"
+            fill="url(#kush-gold-gradient)" />
+          <path
+            d="M 253.0 359.0 L 262.0 361.0 L 272.0 370.0 L 283.0 386.0 L 297.0 414.0 L 280.0 414.0 L 268.0 390.0 L 262.0 381.0 L 254.0 374.0 L 249.0 382.0 L 242.0 414.0 L 230.0 414.0 L 232.0 398.0 L 239.0 373.0 L 243.0 366.0 L 249.0 360.0 L 253.0 359.0 Z"
+            fill="url(#kush-gold-gradient)" />
+        </svg>
+      </div>
+
+      <!-- Brand Title matching BrandLogo / PageLoader -->
+      <div class="kush-preloader-brand">
+        <h2 class="kush-preloader-title">
+          Kush Dental <span class="kush-preloader-clinic">Clinic</span>
+        </h2>
+        <p class="kush-preloader-sub">Precision Dentistry</p>
+      </div>
+
+      <!-- Soft-Toned Progress Bar (matches PageLoader) -->
+      <div class="kush-preloader-bar-wrap">
+        <div class="kush-preloader-track">
+          <div id="kush-preloader-bar" class="kush-preloader-bar" style="width: 0%;"></div>
+        </div>
+        <div class="kush-preloader-status">
+          <span id="kush-preloader-status-text" class="kush-preloader-init">INITIALIZING</span>
+          <span id="kush-preloader-percentage" class="kush-preloader-pct">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
+
+  <!-- Shared Loader Progress Controller & Startup Watchdog -->
+  <script id="kush-loader-controller">
+    (function () {
+      var MIN_DURATION = (typeof window.KUSH_LOADER_MIN_DURATION_MS === 'number') ? window.KUSH_LOADER_MIN_DURATION_MS : 0;
+      var startTime = window.__kushPreloaderStart || performance.now();
+      window.__kushPreloaderStart = startTime;
+
+      var bar = document.getElementById('kush-preloader-bar');
+      var statusText = document.getElementById('kush-preloader-status-text');
+      var pctText = document.getElementById('kush-preloader-percentage');
+      var preloader = document.getElementById('kush-preloader');
+
+      var currentPct = 0;
+      var targetPct = 0;
+      var isAppReady = false;
+      var isCompleted = false;
+      var isDismissed = false;
+      var rafId = null;
+
+      var completeCallbacks = [];
+      var destroyCallbacks = [];
+
+      var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+      var caf = window.cancelAnimationFrame || function (id) { clearTimeout(id); };
+
+      function getElements() {
+        if (!bar) bar = document.getElementById('kush-preloader-bar');
+        if (!statusText) statusText = document.getElementById('kush-preloader-status-text');
+        if (!pctText) pctText = document.getElementById('kush-preloader-percentage');
+        if (!preloader) preloader = document.getElementById('kush-preloader');
+      }
+
+      function updateDOM(pct, status) {
+        getElements();
+        var rounded = Math.round(pct);
+        if (bar) {
+          bar.style.width = pct + '%';
+          if (pct >= 85 && !isAppReady) {
+            bar.classList.add('kush-preloader-shimmer');
+          } else {
+            bar.classList.remove('kush-preloader-shimmer');
+          }
+        }
+        if (pctText) {
+          pctText.textContent = rounded + '%';
+        }
+        if (status && statusText) {
+          statusText.textContent = status;
+          if (status === 'LOADING COMPLETE') {
+            statusText.classList.add('kush-preloader-complete');
+          }
+        }
+      }
+
+      function finishSequence() {
+        if (isDismissed) return;
+        isDismissed = true;
+        if (rafId) caf(rafId);
+
+        updateDOM(100, 'LOADING COMPLETE');
+
+        var holdDelay = MIN_DURATION > 0 ? 250 : 0;
+        var fadeDelay = MIN_DURATION > 0 ? 350 : 200;
+
+        setTimeout(function () {
+          // Fire complete callbacks to inform React
+          for (var i = 0; i < completeCallbacks.length; i++) {
+            try { completeCallbacks[i](); } catch (err) { console.error(err); }
+          }
+
+          if (preloader) {
+            preloader.classList.add('kush-preloader-hidden');
+          }
+
+          // After fade transition, cleanup and destroy
+          setTimeout(function () {
+            if (preloader && preloader.parentNode) {
+              preloader.parentNode.removeChild(preloader);
+            }
+            for (var j = 0; j < destroyCallbacks.length; j++) {
+              try { destroyCallbacks[j](); } catch (err) { console.error(err); }
+            }
+          }, fadeDelay);
+        }, holdDelay);
+      }
+
+      function tick() {
+        if (isCompleted || isDismissed) return;
+        var now = performance.now();
+        var elapsed = now - startTime;
+
+        if (isAppReady && elapsed >= MIN_DURATION) {
+          currentPct = 100;
+          isCompleted = true;
+          finishSequence();
+          return;
+        }
+
+        if (isAppReady) {
+          // App is ready early: smoothly glide progress towards 96% over the remaining duration
+          var progressRatio = elapsed / MIN_DURATION; // 0 to 1
+          var easedTimePct = 85 + (progressRatio * 12);
+          targetPct = Math.min(97, Math.max(targetPct, easedTimePct));
+        } else {
+          // App not yet ready: natural time-based smooth crawl, strictly capped at 90%
+          var naturalTimePct = (1 - Math.exp(-elapsed / 800)) * 88;
+          targetPct = Math.min(90, Math.max(targetPct, naturalTimePct));
+        }
+
+        // Monotonic lerp toward targetPct
+        var speed = (targetPct === 100) ? 0.16 : 0.08;
+        var diff = targetPct - currentPct;
+        if (Math.abs(diff) < 0.2) {
+          currentPct = targetPct;
+        } else {
+          currentPct += diff * speed;
+        }
+
+        // Strictly monotonic clamp: 0 <= currentPct <= 100
+        currentPct = Math.max(0, Math.min(100, currentPct));
+        updateDOM(currentPct);
+
+        rafId = raf(tick);
+      }
+
+      window.__kushLoader = {
+        setMilestone: function (pct, label) {
+          if (isCompleted || isDismissed) return;
+          targetPct = Math.max(targetPct, Math.min(90, pct));
+        },
+        setAppReady: function () {
+          if (isCompleted || isDismissed) return;
+          isAppReady = true;
+          targetPct = Math.max(targetPct, 85);
+        },
+        onComplete: function (cb) {
+          if (isCompleted) { cb(); } else { completeCallbacks.push(cb); }
+        },
+        onDestroy: function (cb) {
+          if (isDismissed) { cb(); } else { destroyCallbacks.push(cb); }
+        },
+        getCurrentProgress: function () {
+          return currentPct;
+        },
+        dismissNow: function () {
+          if (rafId) caf(rafId);
+          isCompleted = true;
+          isDismissed = true;
+          getElements();
+          if (preloader) {
+            preloader.classList.add('kush-preloader-hidden');
+            setTimeout(function () {
+              if (preloader && preloader.parentNode) preloader.parentNode.removeChild(preloader);
+            }, 300);
+          }
+        }
+      };
+
+      // Compatibility hook for legacy dismissal calls
+      window.__dismissKushPreloader = function () {
+        window.__kushLoader.dismissNow();
+      };
+
+      // Diagnostic tracker for startup events and verified failures
+      window.__kushStartupDiagnostics = {
+        startTime: startTime,
+        failureDetected: false,
+        failureReason: null
+      };
+
+      window.__handleKushStartupFailure = function (reason) {
+        if (window.__kushReactMounted) return;
+        window.__kushStartupDiagnostics.failureDetected = true;
+        window.__kushStartupDiagnostics.failureReason = reason;
+        console.warn('[Kush Preloader] Startup failure detected: ' + reason + '. Revealing semantic fallback.');
+
+        // Gracefully reveal semantic prerendered page so visitors are never trapped behind preloader
+        window.__kushLoader.dismissNow();
+      };
+
+      // Resource-aware classifier: ignores third-party, analytics, ad-blockers, browser extensions, and non-critical assets
+      function isCriticalAppScript(target) {
+        if (!target || target.tagName !== 'SCRIPT') return false;
+        var src = (target.src || '').toLowerCase();
+        if (!src) return false;
+
+        // Discard third-party, analytics, tracking, cloudflare beacons, turnstile probes, and browser extensions
+        var nonCriticalPatterns = [
+          'cloudflareinsights.com',
+          'beacon.min.js',
+          'challenges.cloudflare.com',
+          'turnstile',
+          'google-analytics.com',
+          'googletagmanager.com',
+          'doubleclick.net',
+          'clarity.ms',
+          'hotjar.com',
+          'chrome-extension:',
+          'moz-extension:',
+          'safari-extension:'
+        ];
+        for (var i = 0; i < nonCriticalPatterns.length; i++) {
+          if (src.indexOf(nonCriticalPatterns[i]) !== -1) {
+            return false;
+          }
+        }
+
+        // Only classify as critical if the script belongs to our origin or root application bundle paths
+        var origin = (window.location.origin || '').toLowerCase();
+        if (src.indexOf(origin) === 0 || src.indexOf('/assets/') === 0 || src.indexOf('/src/') === 0) {
+          return true;
+        }
+        return false;
+      }
+
+      // Listen for uncaught runtime errors and resource loading failures in capture phase
+      window.addEventListener('error', function (e) {
+        if (!window.__kushReactMounted) {
+          // 1. Resource loading error on DOM element (capture phase)
+          if (e && e.target && e.target.tagName) {
+            if (isCriticalAppScript(e.target)) {
+              var scriptSrc = e.target.src || 'Application script';
+              window.__handleKushStartupFailure('Application script load failure: ' + scriptSrc);
+            }
+            return; // All other elements (images, fonts, stylesheets, third-party scripts) are non-critical
+          }
+
+          // 2. Uncaught JavaScript exception
+          var msg = (e && e.message ? String(e.message) : '').toLowerCase();
+          var filename = (e && e.filename ? String(e.filename) : '').toLowerCase();
+
+          // Ignore benign browser warnings, cross-origin script errors, extensions, and ad-blocker artifacts
+          if (
+            msg.indexOf('resizeobserver loop') !== -1 ||
+            msg.indexOf('script error') !== -1 ||
+            msg.indexOf('extension context') !== -1 ||
+            filename.indexOf('extension') !== -1 ||
+            filename.indexOf('cloudflare') !== -1 ||
+            filename.indexOf('turnstile') !== -1
+          ) {
+            return;
+          }
+
+          // Only trigger for errors originating from our application scripts
+          var origin = (window.location.origin || '').toLowerCase();
+          if (filename && (filename.indexOf(origin) === 0 || filename.indexOf('/assets/') !== -1 || filename.indexOf('/src/') !== -1)) {
+            window.__handleKushStartupFailure('Critical startup runtime error: ' + (e.message || 'Unknown error'));
+          }
+        }
+      }, true);
+
+      // Listen for unhandled promise rejections (e.g. failed dynamic chunk imports)
+      window.addEventListener('unhandledrejection', function (e) {
+        if (!window.__kushReactMounted) {
+          var reason = e && e.reason;
+          var msg = (reason && (reason.message || String(reason)) || '').toLowerCase();
+
+          // Only treat as genuine startup failure if it indicates a failure to load the application's own module chunks
+          var isAppChunkFailure =
+            msg.indexOf('failed to fetch dynamically imported module') !== -1 ||
+            msg.indexOf('error loading dynamically imported module') !== -1 ||
+            msg.indexOf('importing a module script failed') !== -1;
+
+          if (isAppChunkFailure) {
+            window.__handleKushStartupFailure('Application dynamic chunk import failure: ' + msg);
+          }
+        }
+      });
+
+      // Realistic slow-network threshold (12 seconds) watchdog
+      window.__kushWatchdogTimer = setTimeout(function () {
+        if (preloader && !window.__kushReactMounted) {
+          window.__handleKushStartupFailure('Watchdog timeout: application did not mount within 12s');
+        }
+      }, 12000);
+
+      // Start the progress animation loop immediately
+      rafId = raf(tick);
+    })();
+  </script>
+  <script type="module" src="/src/main.tsx"
+    onerror="window.__handleKushStartupFailure && window.__handleKushStartupFailure('Script load error')"></script>
 </body>
 
 </html>

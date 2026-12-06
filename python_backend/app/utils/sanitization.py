@@ -1,5 +1,7 @@
+import re
 import bleach
 from bleach.css_sanitizer import CSSSanitizer
+from typing import Optional
 
 ALLOWED_TAGS = [
     'a', 'abbr', 'acronym', 'b', 'blockquote', 'code',
@@ -30,3 +32,16 @@ def sanitize_html(content: str) -> str:
         css_sanitizer=css_sanitizer,
         strip=True
     )
+
+def is_html_content_empty(content: Optional[str]) -> bool:
+    """Checks whether the HTML content has meaningful text or media elements."""
+    if not content or not content.strip():
+        return True
+    # Strip HTML tags
+    stripped = re.sub(r'<[^>]*>', '', content)
+    # Strip non-breaking spaces and whitespace
+    stripped = stripped.replace('&nbsp;', ' ').replace('&#160;', ' ').strip()
+    # Check if there is an image tag in content
+    has_image = bool(re.search(r'<img\s+[^>]*src=', content, re.IGNORECASE))
+    return len(stripped) == 0 and not has_image
+

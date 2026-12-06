@@ -16,7 +16,8 @@ async def test_honeypot_rejection(client: AsyncClient, db_session: AsyncSession)
         "phone": "+1-555-999-0000",
         "website_url": "http://spam.com",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     
     idempotency_key = str(uuid.uuid4())
@@ -48,7 +49,8 @@ async def test_public_rate_limiting(client: AsyncClient, db_session: AsyncSessio
         "phone": "+1-555-888-0000",
         "captcha_token": "1x00000000000000000000AA",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     
     # Assuming limit is 5 per minute
@@ -94,7 +96,8 @@ async def test_captcha_valid(client: AsyncClient, db_session: AsyncSession):
         "phone": "+1-555-888-0000",
         "captcha_token": "1x00000000000000000000AA", # Valid test token
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     response = await client.post(
         "/api/v1/public/leads", 
@@ -113,7 +116,8 @@ async def test_captcha_missing(client: AsyncClient, db_session: AsyncSession):
         "email": "bot@example.com",
         "phone": "+1-555-888-0000",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     response = await client.post(
         "/api/v1/public/leads", 
@@ -141,7 +145,8 @@ async def test_captcha_invalid(client: AsyncClient, db_session: AsyncSession):
             "phone": "+1-555-888-0000",
             "captcha_token": "any_token_will_fail",
             "startsAt": now.isoformat(),
-            "endsAt": (now + timedelta(hours=1)).isoformat()
+            "endsAt": (now + timedelta(hours=1)).isoformat(),
+            "privacyConsent": True
         }
         response = await client.post(
             "/api/v1/public/leads", 

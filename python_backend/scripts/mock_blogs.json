@@ -3,14 +3,19 @@
     "id": 1,
     "title": "Digital Smile Design: The Science of Facial Harmony",
     "excerpt": "How our clinic utilizes 3D facial mapping and Golden Ratio metrics to craft bespoke porcelain veneers that naturally flatter your unique features.",
-    "image": "/images/blog/blog1.jpg",
+    "image": "/images/blog/blog1.webp",
     "category": "Cosmetics",
     "author": "Dr. Amit Kumar",
     "authorRole": "Lead Aesthetic Prosthodontist & Founder",
     "authorAvatar": "https://lh3.googleusercontent.com/aida-public/AB6AXuDjsF7fRecc_cpRYBxWO2uQqv6p5QiEK2qMKVen5ACqtO1EOb-RzirP3c2f40XbOSsurGlWYbyFcj1XzHMM1OOnIc6XHn2seIDn0Md_trhN2S-LX_IuS-1U1FlUX7Meoq7D_iUJM5j5HcPj0LC5aNeHyxqewceMim6JSE-TNleAq6DFd7uNO1cQpGhlTzDHwNpFqUpmhbimNJFjNbEhPBRYEiHEmbKx4ZlHBY0bqJ8_ZCmIWWS_uj0uc6JH06oCvYNAk24",
     "date": "24 Aug 2026",
     "readTime": "5 min read",
-    "tags": ["Cosmetics", "Digital Smile Design", "Porcelain Veneers", "Facial Aesthetics"],
+    "tags": [
+      "Cosmetics",
+      "Digital Smile Design",
+      "Porcelain Veneers",
+      "Facial Aesthetics"
+    ],
     "introduction": "Modern cosmetic dentistry is no longer a one-size-fits-all discipline. At Kush Dental Clinic, our Digital Smile Design (DSD) philosophy blends high-definition facial videography, Golden Ratio anatomical proportions, and microscopic ceramic craftsmanship to build smiles that appear effortlessly natural.",
     "sections": [
       {
@@ -44,14 +49,19 @@
     "id": 2,
     "title": "3D CBCT Guided Surgery: Why Dental Implants Last a Lifetime",
     "excerpt": "Exploring the micron-level precision of computer-guided osteotomy and biocompatible titanium integration for permanent tooth replacement.",
-    "image": "/images/blog/blog2.jpg",
+    "image": "/images/blog/blog2.webp",
     "category": "Implantology",
     "author": "Dr. Michael Chang",
     "authorRole": "Oral & Maxillofacial Implant Specialist",
-    "authorAvatar": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=400&auto=format&fit=crop",
+    "authorAvatar": "/images/doctor-amit-kumar.webp",
     "date": "19 Jul 2026",
     "readTime": "6 min read",
-    "tags": ["Implantology", "3D CBCT", "Guided Surgery", "Restorative"],
+    "tags": [
+      "Implantology",
+      "3D CBCT",
+      "Guided Surgery",
+      "Restorative"
+    ],
     "introduction": "Dental implants represent the pinnacle of modern restorative science. With low-dose Cone Beam Computed Tomography (CBCT) and surgical guide fabrication, our surgeons place implants with sub-millimeter precision, achieving bone integration rates exceeding 99%.",
     "sections": [
       {
@@ -85,14 +95,19 @@
     "id": 3,
     "title": "The Invisible Revolution: Clear Aligners vs. Traditional Braces",
     "excerpt": "Understanding the digital staging and comfort advantages of smart-track clear orthodontic aligners for adult smile transformation.",
-    "image": "/images/blog/blog3.jpg",
+    "image": "/images/blog/blog3.webp",
     "category": "Orthodontics",
     "author": "Dr. Sarah Jenkins",
     "authorRole": "Chief Orthodontist & Dentofacial Orthopedist",
     "authorAvatar": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=400&auto=format&fit=crop",
     "date": "12 Jun 2026",
     "readTime": "4 min read",
-    "tags": ["Orthodontics", "Clear Aligners", "Smile Staging", "Adult Dentistry"],
+    "tags": [
+      "Orthodontics",
+      "Clear Aligners",
+      "Smile Staging",
+      "Adult Dentistry"
+    ],
     "introduction": "Orthodontic care has evolved far beyond metal brackets and painful wire adjustments. Clear aligner therapy combines medical-grade smart polymers with algorithmic force distribution to discretely straighten teeth with comfort and speed.",
     "sections": [
       {
@@ -125,14 +140,19 @@
     "id": 4,
     "title": "Minimally Invasive Maxillofacial Surgery & Recovery",
     "excerpt": "Advanced surgical techniques for orthognathic correction, wisdom tooth extractions, and rapid tissue healing with PRF therapy.",
-    "image": "/images/blog/blog4.jpg",
+    "image": "/images/blog/blog4.webp",
     "category": "Oral Surgery",
     "author": "Dr. Michael Chang",
     "authorRole": "Oral & Maxillofacial Surgeon",
-    "authorAvatar": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=400&auto=format&fit=crop",
+    "authorAvatar": "/images/doctor-amit-kumar.webp",
     "date": "04 May 2026",
     "readTime": "5 min read",
-    "tags": ["Oral Surgery", "Maxillofacial", "PRF Therapy", "Recovery"],
+    "tags": [
+      "Oral Surgery",
+      "Maxillofacial",
+      "PRF Therapy",
+      "Recovery"
+    ],
     "introduction": "Modern oral surgery emphasizes tissue preservation and biological enhancement. By integrating Platelet-Rich Fibrin (PRF) and piezo-electric ultrasonic bone surgery, our patients experience expedited recovery times and minimal swelling.",
     "sections": [
       {
@@ -162,14 +182,19 @@
     "id": 5,
     "title": "Biomimetic Restorations: Preserving Natural Tooth Vitality",
     "excerpt": "How microscopic adhesive dentistry and monolithic ceramic restorations eliminate the need for aggressive root canals and heavy grinding.",
-    "image": "/images/blog/blog5.jpg",
+    "image": "/images/blog/blog5.webp",
     "category": "Restorative",
     "author": "Dr. Amit Kumar",
     "authorRole": "Lead Aesthetic Prosthodontist & Founder",
     "authorAvatar": "https://lh3.googleusercontent.com/aida-public/AB6AXuDjsF7fRecc_cpRYBxWO2uQqv6p5QiEK2qMKVen5ACqtO1EOb-RzirP3c2f40XbOSsurGlWYbyFcj1XzHMM1OOnIc6XHn2seIDn0Md_trhN2S-LX_IuS-1U1FlUX7Meoq7D_iUJM5j5HcPj0LC5aNeHyxqewceMim6JSE-TNleAq6DFd7uNO1cQpGhlTzDHwNpFqUpmhbimNJFjNbEhPBRYEiHEmbKx4ZlHBY0bqJ8_ZCmIWWS_uj0uc6JH06oCvYNAk24",
     "date": "18 Apr 2026",
     "readTime": "5 min read",
-    "tags": ["Restorative", "Biomimetic Dentistry", "Onlays", "Microscopic"],
+    "tags": [
+      "Restorative",
+      "Biomimetic Dentistry",
+      "Onlays",
+      "Microscopic"
+    ],
     "introduction": "Biomimetic dentistry is the philosophy of reconstructing damaged teeth using materials and techniques that replicate the natural biomechanics, flexibility, and elasticity of real tooth structure.",
     "sections": [
       {
@@ -202,14 +227,19 @@
     "id": 6,
     "title": "Next-Gen Intraoral Scanning: No More Messy Impression Molds",
     "excerpt": "Discover how high-speed optical scanning capture true-color digital impressions in under 60 seconds with sub-millimeter precision.",
-    "image": "/images/blog/blog6.jpg",
+    "image": "/images/blog/blog6.webp",
     "category": "Technology",
     "author": "Dr. Sarah Jenkins",
     "authorRole": "Chief Orthodontist & Dentofacial Orthopedist",
     "authorAvatar": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=400&auto=format&fit=crop",
     "date": "02 Mar 2026",
     "readTime": "4 min read",
-    "tags": ["Technology", "Intraoral Scanning", "Digital Impression", "CAD/CAM"],
+    "tags": [
+      "Technology",
+      "Intraoral Scanning",
+      "Digital Impression",
+      "CAD/CAM"
+    ],
     "introduction": "The era of uncomfortable gag-inducing impression trays filled with cold alginate putty is officially over. Our clinic utilizes ultra-fast 3D intraoral optical scanners that render photorealistic models of your dentition in real time.",
     "sections": [
       {
@@ -239,7 +269,12 @@
     "authorAvatar": "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?q=80&w=400&auto=format&fit=crop",
     "date": "28 May 2026",
     "readTime": "5 min read",
-    "tags": ["Orthodontics", "Accelerated Treatment", "Photobiomodulation", "Bite Correction"],
+    "tags": [
+      "Orthodontics",
+      "Accelerated Treatment",
+      "Photobiomodulation",
+      "Bite Correction"
+    ],
     "introduction": "For working professionals and adults seeking smile alignment, traditional two-year timelines are often a major hurdle. With modern accelerated orthodontics, biological stimulation technologies shorten treatment durations to just 6 to 9 months safely.",
     "sections": [
       {
@@ -280,7 +315,12 @@
     "authorAvatar": "https://lh3.googleusercontent.com/aida-public/AB6AXuDjsF7fRecc_cpRYBxWO2uQqv6p5QiEK2qMKVen5ACqtO1EOb-RzirP3c2f40XbOSsurGlWYbyFcj1XzHMM1OOnIc6XHn2seIDn0Md_trhN2S-LX_IuS-1U1FlUX7Meoq7D_iUJM5j5HcPj0LC5aNeHyxqewceMim6JSE-TNleAq6DFd7uNO1cQpGhlTzDHwNpFqUpmhbimNJFjNbEhPBRYEiHEmbKx4ZlHBY0bqJ8_ZCmIWWS_uj0uc6JH06oCvYNAk24",
     "date": "08 Mar 2026",
     "readTime": "4 min read",
-    "tags": ["Orthodontics", "Retainers", "Smile Preservation", "Oral Health"],
+    "tags": [
+      "Orthodontics",
+      "Retainers",
+      "Smile Preservation",
+      "Oral Health"
+    ],
     "introduction": "Completing active orthodontic treatment is an exciting milestone, but the true key to long-term success lies in the retention phase. Periodontal ligament fibers possess elasticity that can pull teeth back toward their original positions without proper post-care.",
     "sections": [
       {

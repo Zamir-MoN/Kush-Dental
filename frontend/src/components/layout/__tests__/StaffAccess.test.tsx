@@ -22,7 +22,8 @@ describe('Staff Access & Navigation', () => {
       login: vi.fn(),
       logout: vi.fn(),
       isAuthenticated: true,
-      isLoading: false
+      isLoading: false,
+      setAuthenticatedUser: vi.fn()
     });
     
     return render(
@@ -36,17 +37,17 @@ describe('Staff Access & Navigation', () => {
     it('DOCTOR sees Patients navigation item and Users/Blog', () => {
       renderWithRole('DOCTOR', <PortalLayout />);
       
-      expect(screen.getByText('Patients')).toBeInTheDocument();
+      expect(screen.getAllByText('Patients').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Users')).toBeInTheDocument();
       expect(screen.getByText('Blog')).toBeInTheDocument();
     });
 
-    it('STAFF sees Patients navigation item but NOT Users/Blog', () => {
+    it('STAFF sees Patients and Blog navigation items, but NOT Users', () => {
       renderWithRole('STAFF', <PortalLayout />);
       
-      expect(screen.getByText('Patients')).toBeInTheDocument();
+      expect(screen.getAllByText('Patients').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Blog')).toBeInTheDocument();
       expect(screen.queryByText('Users')).not.toBeInTheDocument();
-      expect(screen.queryByText('Blog')).not.toBeInTheDocument();
     });
   });
 

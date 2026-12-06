@@ -147,7 +147,8 @@ async def test_duplicate_task_delivery_idempotent(db_session: AsyncSession):
         phone=unique_phone,
         desiredTreatment="Cleaning",
         startsAt=starts,
-        endsAt=ends
+        endsAt=ends,
+        privacyConsent=True
     )
     
     await process_public_booking(db_session, lead_id_str, payload)

@@ -8,14 +8,18 @@ import {
   EyeOff, 
   AlertCircle, 
   ArrowRight, 
-  ShieldCheck,
-  Sparkles
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/apiClient';
 import { AnimatedLogo } from '../components/ui/AnimatedLogo';
+import { useDocumentHead } from '../hooks/useDocumentHead';
 
 export const Login: React.FC = () => {
+  useDocumentHead({
+    title: 'Staff Login | Kush Dental Clinic',
+    robots: 'noindex, nofollow'
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -24,6 +28,10 @@ export const Login: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  React.useEffect(() => {
+    navigate('/?login=true&redirect=/staff/dashboard', { replace: true });
+  }, [navigate]);
 
   const from = location.state?.from?.pathname || '/staff/dashboard';
 
@@ -47,7 +55,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#EAE4D9] via-[#E5DFD4] to-[#DFD8CC] px-4 py-10 sm:px-6 lg:px-8 text-slate-800 font-sans selection:bg-[#DC95FF]/30 selection:text-[#3B0764]">
+    <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-10 sm:px-6 lg:px-8 text-slate-800 font-sans selection:bg-[#DCA51B]/20 selection:text-slate-900">
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
@@ -70,13 +78,6 @@ export const Login: React.FC = () => {
           <p className="mt-1 text-xs sm:text-sm text-slate-600 font-medium">
             Sign in to access clinical and administrative tools
           </p>
-
-          <div className="mt-3 flex items-center justify-center">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#EFEAE2] text-[#6B21A8] border border-[#DDD5C5] shadow-[1px_1px_3px_rgba(0,0,0,0.04)]">
-              <Sparkles size={11} className="text-[#9333EA]" />
-              Staff &amp; Doctor Sign In
-            </span>
-          </div>
         </div>
 
         {/* Form Body */}

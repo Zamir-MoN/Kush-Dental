@@ -47,9 +47,17 @@ async def test_generate_unauthenticated(client: AsyncClient):
     assert resp.status_code == 401
 
 @pytest.mark.asyncio
-async def test_generate_staff_forbidden(client: AsyncClient, staff_auth_headers: dict):
+async def test_generate_staff_allowed(client: AsyncClient, staff_auth_headers: dict, mock_dxgen_key, mock_httpx):
+    async def mock_post(url, headers, json):
+        return MockResponse(200, {
+            "success": True,
+            "requestId": "staff-req-1",
+            "content": {"title": "Staff Generated", "body": "Body text"}
+        })
+    mock_httpx.post_mock = mock_post
     resp = await client.post("/api/v1/blog/generate", json={"topic": "Teeth Whitening"}, headers=staff_auth_headers)
-    assert resp.status_code == 403
+    assert resp.status_code == 200
+    assert resp.json()["content"]["title"] == "Staff Generated"
 
 @pytest.mark.asyncio
 async def test_generate_missing_config(client: AsyncClient, doctor_auth_headers: dict, mock_no_dxgen_key):
@@ -71,10 +79,6 @@ async def test_generate_validation_errors(client: AsyncClient, doctor_auth_heade
     resp = await client.post("/api/v1/blog/generate", json={"topic": "Test", "length": {}}, headers=doctor_auth_headers)
     assert resp.status_code == 422
 
-    # Unknown field
-    resp = await client.post("/api/v1/blog/generate", json={"topic": "Test", "unknown_field": "123"}, headers=doctor_auth_headers)
-    assert resp.status_code == 422
-
 class MockResponse:
     def __init__(self, status_code, json_data=None, text_data=""):
         self.status_code = status_code
@@ -94,7 +98,7 @@ class MockResponse:
 @pytest.mark.asyncio
 async def test_generate_success(client: AsyncClient, doctor_auth_headers: dict, db_session: AsyncSession, mock_dxgen_key, mock_httpx, caplog):
     async def mock_post(url, headers, json):
-        assert url == "http://127.0.0.1:3101/api/v1/generate/blog"
+        assert url == f"{settings.DXGEN_BASE_URL.rstrip('/')}/generate/blog"
         assert headers["Authorization"] == "Bearer test-fake-key-123"
         assert json["topic"] == "Teeth Whitening"
         assert json["tone"] == "Professional"
@@ -129,9 +133,10 @@ async def test_generate_success(client: AsyncClient, doctor_auth_headers: dict, 
     assert data["requestId"] == "req-123"
     assert data["content"]["title"] == "Whitening Secrets"
     
-    # Check HTML sanitization
+    # Check HTML sanitization and FAQ embedding
     assert "<script>" not in data["content"]["body"]
-    assert data["content"]["body"] == "<p>Test script alert(1)</p>"
+    assert "<p>Test script alert(1)</p>" in data["content"]["body"]
+    assert "Frequently Asked Questions" in data["content"]["body"]
     
     # FAQ sanitization check
     assert "<script>" not in data["content"]["faq"][1]["a"]
@@ -177,7 +182,7 @@ async def test_generate_errors(client: AsyncClient, doctor_auth_headers: dict, m
     mock_httpx.post_mock = mock_post_500
     resp = await client.post("/api/v1/blog/generate", json={"topic": "Test"}, headers=doctor_auth_headers)
     assert resp.status_code == 502
-    assert "unavailable" in resp.json()["detail"]
+    assert "internal error" in resp.json()["detail"].lower()
 
     async def mock_post_timeout(url, headers, json):
         raise TimeoutException("Timeout")

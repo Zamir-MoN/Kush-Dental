@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Dashboard } from '../Dashboard';
 import { apiClient } from '../../../lib/apiClient';
 import { AuthProvider } from '../../../context/AuthContext';
+import { getClinicTodayDateStr } from '../../../lib/formatters';
 
 vi.mock('../../../lib/apiClient', () => ({
   apiClient: vi.fn(),
@@ -63,8 +64,7 @@ describe('Dashboard Navigation Deep Links', () => {
     const confirmedCard = screen.getByText('Confirmed Today').closest('.group');
     fireEvent.click(confirmedCard!);
 
-    const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = getClinicTodayDateStr();
     expect(mockNavigate).toHaveBeenCalledWith(`/staff/appointments?status=CONFIRMED&startDate=${todayStr}&endDate=${todayStr}`);
   });
 

@@ -44,11 +44,11 @@ export const WhyClinic: React.FC = () => {
         </div>
         
         {/* Asymmetrical Luxury Bento Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-6">
           
           {/* ----------------- PILLAR 01: CLINICAL MASTERY (LUXURY OBSIDIAN BLACK) ----------------- */}
           <motion.div 
-            className="lg:col-span-7 rounded-3xl bg-[#141518] border border-[#DCA51B]/35 hover:border-[#DCA51B] p-6 sm:p-7 lg:p-8 shadow-2xl hover:shadow-[#DCA51B]/20 transition-all duration-500 relative overflow-hidden flex flex-col justify-between group reveal-up cursor-default"
+            className="lg:col-span-7 rounded-2xl sm:rounded-3xl bg-[#141518] border border-[#DCA51B]/35 hover:border-[#DCA51B] p-3.5 sm:p-7 lg:p-8 shadow-2xl hover:shadow-[#DCA51B]/20 transition-all duration-500 relative overflow-hidden flex flex-col h-full group reveal-up cursor-default"
             whileHover={{ y: -6 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           >
@@ -131,52 +131,52 @@ export const WhyClinic: React.FC = () => {
             </div>
             
             {/* Top Row */}
-            <div className="relative z-10 flex items-start justify-between mb-5 sm:mb-6">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#DCA51B]/15 border border-[#DCA51B]/35 text-[#DCA51B] shadow-inner flex items-center justify-center group-hover:bg-[#DCA51B] group-hover:text-[#141518] group-hover:border-[#DCA51B] group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/30 transition-all duration-400">
-                  <Award className="w-6 h-6 stroke-[1.75]" />
+            <div className="relative z-10 flex items-center justify-between gap-2 mb-3 sm:mb-6">
+              <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+                <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#DCA51B]/15 border border-[#DCA51B]/35 text-[#DCA51B] shadow-inner flex items-center justify-center shrink-0 group-hover:bg-[#DCA51B] group-hover:text-[#141518] group-hover:border-[#DCA51B] group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/30 transition-all duration-400">
+                  <Award className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.75]" />
                 </div>
-                <div>
-                  <span className="text-[10.5px] uppercase tracking-[0.2em] font-sans font-bold text-[#DCA51B] block">
+                <div className="min-w-0">
+                  <span className="text-[9px] sm:text-[10.5px] uppercase tracking-[0.16em] sm:tracking-[0.2em] font-sans font-bold text-[#DCA51B] block leading-tight">
                     PILLAR 01
                   </span>
-                  <span className="text-xs text-zinc-400 font-sans font-medium">
-                    Experienced Dentists
+                  <span className="text-[10px] sm:text-xs text-zinc-400 font-sans font-medium block truncate">
+                    Expert Team
                   </span>
                 </div>
               </div>
 
-              <span className="font-serif font-bold text-3xl sm:text-4xl text-[#DCA51B]/35 group-hover:text-[#DCA51B]/70 group-hover:scale-110 transition-all duration-400 select-none">
+              <span className="hidden sm:block font-serif font-bold text-3xl sm:text-4xl text-[#DCA51B]/35 group-hover:text-[#DCA51B]/70 group-hover:scale-110 transition-all duration-400 select-none shrink-0">
                 01
               </span>
             </div>
 
             {/* Middle: Title & Narrative */}
-            <div className="relative z-10 mb-5 sm:mb-6">
-              <h3 className="font-serif text-xl sm:text-2xl lg:text-[25px] font-bold text-white mb-2.5 leading-snug group-hover:text-[#FAF7F2] transition-colors">
-                Expert Dental Surgeons &amp; Specialists
+            <div className="relative z-10 mb-3 sm:mb-6">
+              <h3 className="font-serif text-sm sm:text-2xl lg:text-[25px] font-bold text-white mb-1 sm:mb-2 leading-snug group-hover:text-[#FAF7F2] transition-colors">
+                Expert Dental Surgeons
               </h3>
-              <p className="text-zinc-300 text-xs sm:text-sm leading-relaxed font-sans font-light max-w-xl">
-                Led by Dr. Amit Kumar, our team delivers personalized, gentle care for every treatment.
+              <p className="text-zinc-300 text-[11px] sm:text-sm leading-snug sm:leading-relaxed font-sans font-light max-w-xl">
+                Led by Dr. Amit Kumar for gentle, personalized care.
               </p>
             </div>
 
             {/* Bottom: Feature Pills */}
-            <div className="relative z-10 pt-4 sm:pt-5 border-t border-white/10 flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>15+ Years Clinical Experience</span>
+            <div className="relative z-10 mt-auto pt-2.5 sm:pt-5 border-t border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-[10px] sm:text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
+                <CheckCircle2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>15+ Yrs Experience</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
-                <Clock className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>Personalized Doctor Care</span>
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-[10px] sm:text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
+                <Clock className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>Doctor-Led Care</span>
               </div>
             </div>
           </motion.div>
 
           {/* ----------------- PILLAR 02: BESPOKE HOSPITALITY (LUXURY IVORY WHITE) ----------------- */}
           <motion.div 
-            className="lg:col-span-5 rounded-3xl bg-white border border-[#E8E2D5] hover:border-[#DCA51B] p-6 sm:p-7 lg:p-8 shadow-md hover:shadow-2xl hover:shadow-[#DCA51B]/15 transition-all duration-500 relative overflow-hidden flex flex-col justify-between group reveal-up cursor-default"
+            className="lg:col-span-5 rounded-2xl sm:rounded-3xl bg-white border border-[#E8E2D5] hover:border-[#DCA51B] p-3.5 sm:p-7 lg:p-8 shadow-md hover:shadow-2xl hover:shadow-[#DCA51B]/15 transition-all duration-500 relative overflow-hidden flex flex-col h-full group reveal-up cursor-default"
             whileHover={{ y: -6 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           >
@@ -187,44 +187,44 @@ export const WhyClinic: React.FC = () => {
             <div className="absolute -right-16 -top-16 w-56 h-56 bg-gradient-to-br from-[#DCA51B]/15 to-transparent rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
             {/* Top Row */}
-            <div className="relative z-10 flex items-start justify-between mb-5 sm:mb-6">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D5] flex items-center justify-center text-[#DCA51B] group-hover:bg-[#DCA51B] group-hover:text-white group-hover:border-[#DCA51B] group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/25 transition-all duration-400">
-                  <HeartHandshake className="w-6 h-6 stroke-[1.75]" />
+            <div className="relative z-10 flex items-center justify-between gap-2 mb-3 sm:mb-6">
+              <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+                <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#FAF7F2] border border-[#E8E2D5] flex items-center justify-center shrink-0 text-[#DCA51B] group-hover:bg-[#DCA51B] group-hover:text-white group-hover:border-[#DCA51B] group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/25 transition-all duration-400">
+                  <HeartHandshake className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.75]" />
                 </div>
-                <div>
-                  <span className="text-[10.5px] uppercase tracking-[0.2em] font-sans font-bold text-[#C49216] block">
+                <div className="min-w-0">
+                  <span className="text-[9px] sm:text-[10.5px] uppercase tracking-[0.16em] sm:tracking-[0.2em] font-sans font-bold text-[#C49216] block leading-tight">
                     PILLAR 02
                   </span>
-                  <span className="text-xs text-zinc-500 font-sans font-medium">
-                    Pain-Free Visits
+                  <span className="text-[10px] sm:text-xs text-zinc-500 font-sans font-medium block truncate">
+                    Comfort-First Visits
                   </span>
                 </div>
               </div>
 
-              <span className="font-serif font-bold text-3xl sm:text-4xl text-[#E8E2D5] group-hover:text-[#DCA51B]/40 group-hover:scale-110 transition-all duration-400 select-none">
+              <span className="hidden sm:block font-serif font-bold text-3xl sm:text-4xl text-[#E8E2D5] group-hover:text-[#DCA51B]/40 group-hover:scale-110 transition-all duration-400 select-none shrink-0">
                 02
               </span>
             </div>
 
             {/* Content */}
-            <div className="relative z-10 mb-5 sm:mb-6">
-              <h3 className="font-serif text-xl sm:text-2xl lg:text-[25px] font-bold text-zinc-900 mb-2.5 leading-snug group-hover:text-[#141518] transition-colors">
-                Anxiety-Free, Comfortable Dentistry
+            <div className="relative z-10 mb-3 sm:mb-6">
+              <h3 className="font-serif text-sm sm:text-2xl lg:text-[25px] font-bold text-zinc-900 mb-1 sm:mb-2 leading-snug group-hover:text-[#141518] transition-colors">
+                Anxiety-Free Dentistry
               </h3>
-              <p className="text-zinc-600 text-xs sm:text-sm leading-relaxed font-sans font-normal">
-                Gentle local numbing, quiet private suites, and zero waiting room delays.
+              <p className="text-zinc-600 text-[11px] sm:text-sm leading-snug sm:leading-relaxed font-sans font-normal">
+                Gentle numbing, private suites, and zero wait times.
               </p>
             </div>
 
             {/* Feature Pills */}
-            <div className="relative z-10 pt-4 sm:pt-5 border-t border-[#E8E2D5] flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
-                <Sparkles className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>Gentle Sedation Options</span>
+            <div className="relative z-10 mt-auto pt-2.5 sm:pt-5 border-t border-[#E8E2D5] flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-[10px] sm:text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
+                <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>Gentle Sedation</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
-                <Clock className="w-3.5 h-3.5 text-[#DCA51B]" />
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-[10px] sm:text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
+                <Clock className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
                 <span>Zero Wait Time</span>
               </div>
             </div>
@@ -232,7 +232,7 @@ export const WhyClinic: React.FC = () => {
 
           {/* ----------------- PILLAR 03: SUB-MICRON TECH (LUXURY IVORY WHITE) ----------------- */}
           <motion.div 
-            className="lg:col-span-5 rounded-3xl bg-white border border-[#E8E2D5] hover:border-[#DCA51B] p-6 sm:p-7 lg:p-8 shadow-md hover:shadow-2xl hover:shadow-[#DCA51B]/15 transition-all duration-500 relative overflow-hidden flex flex-col justify-between group reveal-up cursor-default"
+            className="lg:col-span-5 rounded-2xl sm:rounded-3xl bg-white border border-[#E8E2D5] hover:border-[#DCA51B] p-3.5 sm:p-7 lg:p-8 shadow-md hover:shadow-2xl hover:shadow-[#DCA51B]/15 transition-all duration-500 relative overflow-hidden flex flex-col h-full group reveal-up cursor-default"
             whileHover={{ y: -6 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           >
@@ -243,52 +243,52 @@ export const WhyClinic: React.FC = () => {
             <div className="absolute -right-16 -top-16 w-56 h-56 bg-gradient-to-br from-[#DCA51B]/15 to-transparent rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
             {/* Top Row */}
-            <div className="relative z-10 flex items-start justify-between mb-5 sm:mb-6">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#FAF7F2] border border-[#E8E2D5] flex items-center justify-center text-[#DCA51B] group-hover:bg-[#DCA51B] group-hover:text-white group-hover:border-[#DCA51B] group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/25 transition-all duration-400">
-                  <Scan className="w-6 h-6 stroke-[1.75]" />
+            <div className="relative z-10 flex items-center justify-between gap-2 mb-3 sm:mb-6">
+              <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+                <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#FAF7F2] border border-[#E8E2D5] flex items-center justify-center shrink-0 text-[#DCA51B] group-hover:bg-[#DCA51B] group-hover:text-white group-hover:border-[#DCA51B] group-hover:scale-110 group-hover:rotate-6 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/25 transition-all duration-400">
+                  <Scan className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.75]" />
                 </div>
-                <div>
-                  <span className="text-[10.5px] uppercase tracking-[0.2em] font-sans font-bold text-[#C49216] block">
+                <div className="min-w-0">
+                  <span className="text-[9px] sm:text-[10.5px] uppercase tracking-[0.16em] sm:tracking-[0.2em] font-sans font-bold text-[#C49216] block leading-tight">
                     PILLAR 03
                   </span>
-                  <span className="text-xs text-zinc-500 font-sans font-medium">
-                    Modern 3D Tech
+                  <span className="text-[10px] sm:text-xs text-zinc-500 font-sans font-medium block truncate">
+                    3D Digital Tech
                   </span>
                 </div>
               </div>
 
-              <span className="font-serif font-bold text-3xl sm:text-4xl text-[#E8E2D5] group-hover:text-[#DCA51B]/40 group-hover:scale-110 transition-all duration-400 select-none">
+              <span className="hidden sm:block font-serif font-bold text-3xl sm:text-4xl text-[#E8E2D5] group-hover:text-[#DCA51B]/40 group-hover:scale-110 transition-all duration-400 select-none shrink-0">
                 03
               </span>
             </div>
 
             {/* Content */}
-            <div className="relative z-10 mb-5 sm:mb-6">
-              <h3 className="font-serif text-xl sm:text-2xl lg:text-[25px] font-bold text-zinc-900 mb-2.5 leading-snug group-hover:text-[#141518] transition-colors">
-                Digital 3D Dental Scans &amp; Planning
+            <div className="relative z-10 mb-3 sm:mb-6">
+              <h3 className="font-serif text-sm sm:text-2xl lg:text-[25px] font-bold text-zinc-900 mb-1 sm:mb-2 leading-snug group-hover:text-[#141518] transition-colors">
+                3D Scans &amp; Planning
               </h3>
-              <p className="text-zinc-600 text-xs sm:text-sm leading-relaxed font-sans font-normal">
-                No messy putty. Optical scanners capture your teeth in seconds with millimeter precision.
+              <p className="text-zinc-600 text-[11px] sm:text-sm leading-snug sm:leading-relaxed font-sans font-normal">
+                Fast optical scans with pinpoint precision—no messy putty.
               </p>
             </div>
 
             {/* Feature Pills */}
-            <div className="relative z-10 pt-4 sm:pt-5 border-t border-[#E8E2D5] flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>Mess-Free 3D Scans</span>
+            <div className="relative z-10 mt-auto pt-2.5 sm:pt-5 border-t border-[#E8E2D5] flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-[10px] sm:text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
+                <CheckCircle2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>Mess-Free Scans</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
-                <Sparkles className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>Guided Dental Implants</span>
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#FAF7F2] border border-[#E8E2D5] text-zinc-700 text-[10px] sm:text-xs font-sans font-medium group-hover:bg-white group-hover:border-[#DCA51B]/40 group-hover:shadow-xs transition-all duration-300">
+                <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>Guided Implants</span>
               </div>
             </div>
           </motion.div>
 
           {/* ----------------- PILLAR 04: BIOMIMETIC LONGEVITY (LUXURY OBSIDIAN BLACK) ----------------- */}
           <motion.div 
-            className="lg:col-span-7 rounded-3xl bg-[#141518] border border-[#DCA51B]/35 hover:border-[#DCA51B] p-6 sm:p-7 lg:p-8 shadow-2xl hover:shadow-[#DCA51B]/20 transition-all duration-500 relative overflow-hidden flex flex-col justify-between group reveal-up cursor-default"
+            className="lg:col-span-7 rounded-2xl sm:rounded-3xl bg-[#141518] border border-[#DCA51B]/35 hover:border-[#DCA51B] p-3.5 sm:p-7 lg:p-8 shadow-2xl hover:shadow-[#DCA51B]/20 transition-all duration-500 relative overflow-hidden flex flex-col h-full group reveal-up cursor-default"
             whileHover={{ y: -6 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           >
@@ -371,45 +371,45 @@ export const WhyClinic: React.FC = () => {
             </div>
 
             {/* Top Row */}
-            <div className="relative z-10 flex items-start justify-between mb-5 sm:mb-6">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#DCA51B]/15 border border-[#DCA51B]/35 text-[#DCA51B] shadow-inner flex items-center justify-center group-hover:bg-[#DCA51B] group-hover:text-[#141518] group-hover:border-[#DCA51B] group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/30 transition-all duration-400">
-                  <ShieldCheck className="w-6 h-6 stroke-[1.75]" />
+            <div className="relative z-10 flex items-center justify-between gap-2 mb-3 sm:mb-6">
+              <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+                <div className="w-8 h-8 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-[#DCA51B]/15 border border-[#DCA51B]/35 text-[#DCA51B] shadow-inner flex items-center justify-center shrink-0 group-hover:bg-[#DCA51B] group-hover:text-[#141518] group-hover:border-[#DCA51B] group-hover:rotate-6 group-hover:scale-110 group-hover:shadow-lg group-hover:shadow-[#DCA51B]/30 transition-all duration-400">
+                  <ShieldCheck className="w-4 h-4 sm:w-6 sm:h-6 stroke-[1.75]" />
                 </div>
-                <div>
-                  <span className="text-[10.5px] uppercase tracking-[0.2em] font-sans font-bold text-[#DCA51B] block">
+                <div className="min-w-0">
+                  <span className="text-[9px] sm:text-[10.5px] uppercase tracking-[0.16em] sm:tracking-[0.2em] font-sans font-bold text-[#DCA51B] block leading-tight">
                     PILLAR 04
                   </span>
-                  <span className="text-xs text-zinc-400 font-sans font-medium">
-                    Tooth Preservation
+                  <span className="text-[10px] sm:text-xs text-zinc-400 font-sans font-medium block truncate">
+                    Enamel Care
                   </span>
                 </div>
               </div>
 
-              <span className="font-serif font-bold text-3xl sm:text-4xl text-[#DCA51B]/35 group-hover:text-[#DCA51B]/70 group-hover:scale-110 transition-all duration-400 select-none">
+              <span className="hidden sm:block font-serif font-bold text-3xl sm:text-4xl text-[#DCA51B]/35 group-hover:text-[#DCA51B]/70 group-hover:scale-110 transition-all duration-400 select-none shrink-0">
                 04
               </span>
             </div>
 
             {/* Middle: Title & Narrative */}
-            <div className="relative z-10 mb-5 sm:mb-6">
-              <h3 className="font-serif text-xl sm:text-2xl lg:text-[25px] font-bold text-white mb-2.5 leading-snug group-hover:text-[#FAF7F2] transition-colors">
-                Natural Tooth &amp; Enamel Protection
+            <div className="relative z-10 mb-3 sm:mb-6">
+              <h3 className="font-serif text-sm sm:text-2xl lg:text-[25px] font-bold text-white mb-1 sm:mb-2 leading-snug group-hover:text-[#FAF7F2] transition-colors">
+                Natural Tooth Protection
               </h3>
-              <p className="text-zinc-300 text-xs sm:text-sm leading-relaxed font-sans font-light max-w-xl">
-                Biomimetic techniques designed to preserve healthy natural enamel for life.
+              <p className="text-zinc-300 text-[11px] sm:text-sm leading-snug sm:leading-relaxed font-sans font-light max-w-xl">
+                Biomimetic care designed to preserve healthy enamel.
               </p>
             </div>
 
             {/* Bottom: Feature Pills */}
-            <div className="relative z-10 pt-4 sm:pt-5 border-t border-white/10 flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
-                <Sparkles className="w-3.5 h-3.5 text-[#DCA51B]" />
+            <div className="relative z-10 mt-auto pt-2.5 sm:pt-5 border-t border-white/10 flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-[10px] sm:text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
+                <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
                 <span>Metal-Free Ceramic</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#DCA51B]" />
-                <span>Maximum Enamel Protection</span>
+              <div className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/[0.07] border border-white/15 text-zinc-200 text-[10px] sm:text-xs font-sans group-hover:bg-white/[0.14] group-hover:border-[#DCA51B]/50 transition-all duration-300">
+                <CheckCircle2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#DCA51B] shrink-0" />
+                <span>Enamel Safe</span>
               </div>
             </div>
           </motion.div>

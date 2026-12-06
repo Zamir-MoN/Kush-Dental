@@ -4,7 +4,37 @@ from uuid import UUID
 from datetime import datetime, timezone
 from app.models import Role, AuditResult
 from app.repositories import user_repo, refresh_token_repo, audit_repo
-from app.schemas.user import UserUpdate, UserResponse
+from app.schemas.user import UserCreate, UserUpdate, UserResponse
+from app.utils.security import get_password_hash
+
+async def create_user(db: AsyncSession, user_in: UserCreate, actor_id: UUID) -> UserResponse:
+    try:
+        existing = await user_repo.get_by_email(db, user_in.email)
+        if existing:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email already registered"
+            )
+
+        hashed_password = get_password_hash(user_in.password)
+        user = await user_repo.create(db, user_in, hashed_password)
+
+        await audit_repo.log_event(
+            db,
+            "USER_CREATED",
+            "User",
+            AuditResult.SUCCESS,
+            actor_id=actor_id,
+            resource_id=user.id
+        )
+        await db.commit()
+        return UserResponse.model_validate(user)
+    except HTTPException:
+        await db.rollback()
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise e
 
 async def update_user(db: AsyncSession, user_id: UUID, update_data: UserUpdate, actor_id: UUID) -> UserResponse:
     try:

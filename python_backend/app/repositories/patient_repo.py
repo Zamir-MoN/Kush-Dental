@@ -4,30 +4,80 @@ from sqlalchemy import func
 from uuid import UUID
 from typing import Optional, List, Tuple
 from datetime import datetime, timezone
+import random
+import string
 from app.models import Patient
 from app.schemas.patient import PatientCreate, PatientUpdate
-from app.utils.phone import normalize_phone
+from app.utils.phone import normalize_phone, canonicalize_phone, get_phone_lookup_variants, normalize_name, names_match
 
 async def get_by_id(db: AsyncSession, patient_id: UUID) -> Optional[Patient]:
     result = await db.execute(select(Patient).where(Patient.id == patient_id, Patient.deletedAt.is_(None)))
     return result.scalar_one_or_none()
 
 async def get_by_phone_and_name(db: AsyncSession, phone: str, name: str) -> Optional[Patient]:
-    normalized_phone = normalize_phone(phone)
-    normalized_name = name.strip().lower()
+    """
+    Finds an existing patient with an equivalent normalized phone number
+    and matching normalized patient name (Rule C duplicate prevention).
+    """
+    variants = get_phone_lookup_variants(phone)
+    if not variants:
+        return None
+        
     result = await db.execute(
         select(Patient)
         .where(
-            Patient.phone == normalized_phone, 
-            func.lower(func.trim(Patient.fullName)) == normalized_name, 
+            Patient.phone.in_(variants),
             Patient.deletedAt.is_(None)
         )
     )
-    return result.scalars().first()
+    patients = result.scalars().all()
+    for p in patients:
+        if names_match(p.fullName, name):
+            return p
+    return None
 
 async def get_all_by_phone(db: AsyncSession, phone: str) -> List[Patient]:
-    normalized_phone = normalize_phone(phone)
-    result = await db.execute(select(Patient).where(Patient.phone == normalized_phone, Patient.deletedAt.is_(None)))
+    """
+    Returns all existing patients associated with any format variant of the given phone number.
+    """
+    variants = get_phone_lookup_variants(phone)
+    if not variants:
+        return []
+    result = await db.execute(
+        select(Patient)
+        .where(Patient.phone.in_(variants), Patient.deletedAt.is_(None))
+        .order_by(Patient.createdAt.asc())
+    )
+    return list(result.scalars().all())
+
+async def get_unlinked_by_phone(db: AsyncSession, phone: str) -> List[Patient]:
+    """
+    Returns all historical patients matching the phone number who do not yet belong to a family.
+    Used to detect ambiguous legacy families or migrate the initial head.
+    """
+    variants = get_phone_lookup_variants(phone)
+    if not variants:
+        return []
+    result = await db.execute(
+        select(Patient)
+        .where(
+            Patient.phone.in_(variants),
+            Patient.familyId.is_(None),
+            Patient.deletedAt.is_(None)
+        )
+        .order_by(Patient.createdAt.asc())
+    )
+    return list(result.scalars().all())
+
+async def get_by_family_id(db: AsyncSession, family_id: UUID) -> List[Patient]:
+    """
+    Returns all active patient members belonging to the specified family group.
+    """
+    result = await db.execute(
+        select(Patient)
+        .where(Patient.familyId == family_id, Patient.deletedAt.is_(None))
+        .order_by(Patient.isFamilyHead.desc(), Patient.createdAt.asc())
+    )
     return list(result.scalars().all())
 
 async def get_all(db: AsyncSession, skip: int = 0, limit: int = 100) -> List[Patient]:
@@ -83,24 +133,26 @@ async def search_patients(db: AsyncSession, query: str, skip: int = 0, limit: in
     
     return patients, total
 
-import random
-import string
-from sqlalchemy.exc import IntegrityError
-
 async def generate_display_id(db: AsyncSession) -> str:
     while True:
         display_id = ''.join(random.choices(string.digits, k=6))
-        # Ensure it doesn't exist
         existing = await db.execute(select(Patient).where(Patient.displayId == display_id))
         if not existing.scalar_one_or_none():
             return display_id
 
-async def create(db: AsyncSession, patient_in: PatientCreate) -> Patient:
+async def create(
+    db: AsyncSession, 
+    patient_in: PatientCreate,
+    family_id: Optional[UUID] = None,
+    is_family_head: bool = False
+) -> Patient:
     display_id = await generate_display_id(db)
     db_obj = Patient(
-        fullName=patient_in.fullName,
-        phone=normalize_phone(patient_in.phone),
-        email=patient_in.email,
+        fullName=patient_in.fullName.strip(),
+        phone=canonicalize_phone(patient_in.phone) or patient_in.phone.strip(),
+        email=patient_in.email.strip() if patient_in.email else None,
+        familyId=family_id,
+        isFamilyHead=is_family_head,
         displayId=display_id,
         updatedAt=datetime.now(timezone.utc)
     )
@@ -109,11 +161,24 @@ async def create(db: AsyncSession, patient_in: PatientCreate) -> Patient:
     return db_obj
 
 async def update(db: AsyncSession, db_obj: Patient, patient_in: PatientUpdate) -> Patient:
+    from app.models import FamilyGroup
     update_data = patient_in.model_dump(exclude_unset=True)
+    phone_changed = False
+    new_phone_val = None
     for field, value in update_data.items():
+        if field == "phone" and value:
+            value = canonicalize_phone(value)
+            phone_changed = True
+            new_phone_val = value
         setattr(db_obj, field, value)
     db_obj.updatedAt = datetime.now(timezone.utc)
     db.add(db_obj)
+    if phone_changed and new_phone_val and db_obj.isFamilyHead and db_obj.familyId:
+        family = await db.get(FamilyGroup, db_obj.familyId)
+        if family and not family.deletedAt:
+            family.canonicalPhone = new_phone_val
+            family.updatedAt = datetime.now(timezone.utc)
+            db.add(family)
     await db.flush()
     return db_obj
 

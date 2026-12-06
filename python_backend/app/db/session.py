@@ -1,4 +1,5 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.pool import NullPool
 from app.core.config import settings
 
 url = settings.DATABASE_URL
@@ -7,9 +8,18 @@ if settings.NODE_ENV == 'test' and settings.TEST_DATABASE_URL:
 
 SQLALCHEMY_DATABASE_URL = url.replace("postgresql://", "postgresql+asyncpg://")
 
-from sqlalchemy.pool import NullPool
+kwargs = (
+    {"poolclass": NullPool}
+    if settings.NODE_ENV == "test"
+    else {
+        "pool_size": 10,
+        "max_overflow": 10,
+        "pool_timeout": 30,
+        "pool_recycle": 1800,
+        "pool_pre_ping": True,
+    }
+)
 
-kwargs = {"poolclass": NullPool} if settings.NODE_ENV == "test" else {}
 engine = create_async_engine(
     SQLALCHEMY_DATABASE_URL,
     echo=False,

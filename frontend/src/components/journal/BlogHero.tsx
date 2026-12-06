@@ -17,15 +17,27 @@ interface BlogHeroProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   totalArticles: number;
+  onSearchSubmit?: () => void;
 }
 
 export const BlogHero: React.FC<BlogHeroProps> = ({ 
   searchQuery, 
   setSearchQuery, 
-  totalArticles 
+  totalArticles,
+  onSearchSubmit,
 }) => {
   const sectionRef = useRef<HTMLElement>(null);
+  const lastSubmitTimestampRef = useRef<number>(0);
   useScrollReveal(sectionRef);
+
+  const triggerSearchSubmit = () => {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastSubmitTimestampRef.current < 80) {
+      return;
+    }
+    lastSubmitTimestampRef.current = now;
+    onSearchSubmit?.();
+  };
 
   const popularTopics = [
     'Teeth Whitening',
@@ -93,20 +105,35 @@ export const BlogHero: React.FC<BlogHeroProps> = ({
 
           {/* 3. Bespoke Floating Search Hub */}
           <div className="max-w-2xl mx-auto relative mb-5">
-            <div className="relative flex items-center bg-white border border-[#E8E2D5] focus-within:border-[#DCA51B] focus-within:ring-2 focus-within:ring-[#DCA51B]/20 rounded-2xl p-1.5 transition-all shadow-sm">
+            <form
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                triggerSearchSubmit();
+              }}
+              className="relative flex items-center bg-white border border-[#E8E2D5] focus-within:border-[#DCA51B] focus-within:ring-2 focus-within:ring-[#DCA51B]/20 rounded-2xl p-1.5 transition-all shadow-sm"
+            >
               <Search className="w-5 h-5 text-[#DCA51B] ml-4 shrink-0" />
               <input
                 id="blog-search-input"
                 name="searchQuery"
                 aria-label="Search dental topics, treatments, or questions"
                 type="text"
+                enterKeyHint="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent?.isComposing && !e.repeat) {
+                    e.preventDefault();
+                    triggerSearchSubmit();
+                  }
+                }}
                 placeholder="Search dental topics, treatments, or questions..."
                 className="w-full bg-transparent text-zinc-900 placeholder-zinc-400 px-4 py-3 text-sm sm:text-base focus:outline-none font-sans"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
                   className="mr-3 inline-flex items-center gap-1 text-xs font-bold text-zinc-500 hover:text-zinc-900 px-2.5 py-1.5 bg-[#FAF7F2] hover:bg-zinc-100 rounded-lg transition-colors cursor-pointer border border-[#E8E2D5]"
                 >
@@ -114,7 +141,7 @@ export const BlogHero: React.FC<BlogHeroProps> = ({
                   <span>Clear</span>
                 </button>
               )}
-            </div>
+            </form>
 
             {/* Search Match Counter */}
             {searchQuery && (
@@ -129,6 +156,7 @@ export const BlogHero: React.FC<BlogHeroProps> = ({
             <span className="font-semibold uppercase tracking-wider text-[11px] text-zinc-400 mr-1">Trending Topics:</span>
             {popularTopics.map((topic) => (
               <button
+                type="button"
                 key={topic}
                 onClick={() => setSearchQuery(topic)}
                 className={`px-3.5 py-1.5 rounded-full border transition-all cursor-pointer font-medium text-xs ${

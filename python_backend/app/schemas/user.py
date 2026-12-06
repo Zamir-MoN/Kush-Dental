@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator, Field
 from typing import Optional, List
 from datetime import datetime
 from uuid import UUID
@@ -9,7 +9,9 @@ class UserBase(BaseModel):
     role: Role
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(..., min_length=4, max_length=128)
+
+    model_config = ConfigDict(extra="forbid")
 
     @field_validator('role')
     @classmethod

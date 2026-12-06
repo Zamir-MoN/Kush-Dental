@@ -3,12 +3,15 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import type { User } from '../../context/AuthContext';
 
+type AllowedRole = User['role'] | 'ADMIN';
+
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: User['role'][];
+  allowedRoles?: AllowedRole[];
+  redirectTo?: string;
 }
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles, redirectTo }) => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
 
@@ -25,11 +28,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   }
 
   if (!isAuthenticated || !user) {
-    // Redirect to login but save the attempted url
-    return <Navigate to="/staff/login" state={{ from: location }} replace />;
+    // Redirect to unified login with attempted target URL preserved
+    const target = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/?login=true&redirect=${target}`} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (allowedRoles && !allowedRoles.includes(user.role as AllowedRole)) {
+    if (redirectTo) {
+      return <Navigate to={redirectTo} replace />;
+    }
     // Role not allowed, show unauthorized state instead of redirecting
     return (
       <div className="flex h-[50vh] flex-col items-center justify-center p-6 text-center text-zinc-100">

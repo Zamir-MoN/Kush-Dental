@@ -14,7 +14,11 @@ describe('index.html Security Regression', () => {
     expect(content).not.toContain('onload=');
     expect(content).not.toContain('this.media');
     
-    // Sanity check to ensure it still has fonts
-    expect(content).toContain('fonts.googleapis.com/css2');
+    // Self-hosted fonts: verify no render-blocking external Google Fonts stylesheet
+    expect(content).not.toContain('fonts.googleapis.com');
+    expect(content).not.toContain('fonts.gstatic.com');
+    // Verify critical local font preloads are present
+    expect(content).toContain('/fonts/outfit-latin-variable.woff2');
+    expect(content).toContain('/fonts/playfair-latin-variable.woff2');
   });
 });

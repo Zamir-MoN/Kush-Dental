@@ -140,11 +140,50 @@ async def dispatch_events():
         return True
 
 async def run_dispatcher():
-    logger.info("Starting Kush Dental Outbox Dispatcher...")
+    logger.info("Starting Kush Dental Outbox Dispatcher and Blog Scheduler...")
+    last_heartbeat_time = 0.0
+    last_housekeeping_time = 0.0
+    housekeeping_interval = max(
+        30,
+        int(getattr(settings, "IMAGE_STUDIO_HOUSEKEEPING_INTERVAL_SECONDS", 300)),
+    )
     while True:
         try:
+            loop_now = asyncio.get_event_loop().time()
+            # Record heartbeats every 5 seconds
+            if loop_now - last_heartbeat_time > 5.0:
+                last_heartbeat_time = loop_now
+                try:
+                    from app.api.rate_limiter import get_redis
+                    r = get_redis()
+                    await r.set("kush:health:dispatcher:heartbeat", datetime.now(timezone.utc).isoformat(), ex=30)
+                except Exception as hb_err:
+                    logger.debug(f"Dispatcher heartbeat set failed: {hb_err}")
+
+                try:
+                    from app.worker import celery_app
+                    celery_app.send_task("app.worker.heartbeat_task")
+                except Exception as w_err:
+                    logger.debug(f"Failed to dispatch worker heartbeat: {w_err}")
+
             processed = await dispatch_events()
-            if not processed:
+            published_blogs = []
+            try:
+                from app.services.blog_scheduler_service import publish_due_scheduled_blogs
+                published_blogs = await publish_due_scheduled_blogs()
+            except Exception as blog_err:
+                logger.error(f"Error checking scheduled blogs: {blog_err}")
+
+            if loop_now - last_housekeeping_time >= housekeeping_interval:
+                last_housekeeping_time = loop_now
+                try:
+                    from app.services.image_studio_service import run_image_studio_housekeeping
+                    async with AsyncSessionLocal() as hk_db:
+                        await run_image_studio_housekeeping(hk_db)
+                except Exception as hk_err:
+                    logger.error(f"Error running Image Studio housekeeping: {hk_err}")
+
+            if not processed and not published_blogs:
                 await asyncio.sleep(2.0)
         except Exception as e:
             logger.error(f"Unexpected error in dispatcher loop: {e}")

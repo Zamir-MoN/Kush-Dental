@@ -101,6 +101,9 @@ async def create_contact(db: AsyncSession, contact_in: ContactCreate, actor_id: 
             pass
 
     contact = await contact_repo.create(db, contact_in)
+    if contact.priority == Priority.URGENT:
+        from app.services import notification_service
+        await notification_service.notify_urgent_contact(db, contact)
     await audit_repo.log_event(
         db=db,
         action="CONTACT_CREATED",
@@ -144,7 +147,27 @@ async def delete_contact(db: AsyncSession, contact_id: UUID, actor_id: UUID) -> 
         raise HTTPException(status_code=404, detail="Contact not found")
     
     from datetime import datetime, timezone
+    from app.models import Lead, Source
+    
+    # If this is an Urgent Visit request, also soft-delete its dedicated urgent visit Lead
+    if contact.leadId:
+        lead = await db.get(Lead, contact.leadId)
+        if lead and lead.source == Source.URGENT_VISIT:
+            lead.deletedAt = datetime.now(timezone.utc)
+            lead.updatedAt = datetime.now(timezone.utc)
+            db.add(lead)
+            await audit_repo.log_event(
+                db=db,
+                action="LEAD_DELETED",
+                resource_type="Lead",
+                result=AuditResult.SUCCESS,
+                actor_id=actor_id,
+                resource_id=lead.id
+            )
+
     contact.deletedAt = datetime.now(timezone.utc)
+    contact.updatedAt = datetime.now(timezone.utc)
+    db.add(contact)
     
     await db.flush()
     
@@ -157,10 +180,11 @@ async def delete_contact(db: AsyncSession, contact_id: UUID, actor_id: UUID) -> 
         resource_id=contact.id
     )
 
+
 ALLOWED_TRANSITIONS = {
     ContactStatus.OPEN: {ContactStatus.IN_PROGRESS, ContactStatus.CONTACTED, ContactStatus.COMPLETED, ContactStatus.CANCELLED},
     ContactStatus.IN_PROGRESS: {ContactStatus.CONTACTED, ContactStatus.COMPLETED, ContactStatus.NO_RESPONSE, ContactStatus.CANCELLED},
-    ContactStatus.CONTACTED: {ContactStatus.COMPLETED, ContactStatus.NO_RESPONSE, ContactStatus.IN_PROGRESS},
+    ContactStatus.CONTACTED: {ContactStatus.COMPLETED, ContactStatus.NO_RESPONSE, ContactStatus.IN_PROGRESS, ContactStatus.CANCELLED},
     ContactStatus.COMPLETED: set(),
     ContactStatus.NO_RESPONSE: set(),
     ContactStatus.CANCELLED: set(),

@@ -1,15 +1,34 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Phone, Mail, Calendar, Clock, ChevronRight, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Phone, Mail, Calendar, Clock, ChevronRight, Loader2, AlertCircle, Edit3, CheckCircle2, Trash2, ShieldCheck, UserCheck, Lock, Unlock } from 'lucide-react';
 import { apiClient } from '../../../lib/apiClient';
-import { formatDate, formatTime } from '../../../lib/formatters';
+import { formatDate, formatTime, formatDateTime } from '../../../lib/formatters';
+import { FamilyRelationshipCard, type FamilyGroup } from './FamilyRelationshipCard';
+import { EditPatientModal, type EditablePatient } from '../../../components/modals/EditPatientModal';
+import { isManualDeleteEnabled } from '../../../lib/features';
+import { DeleteConfirmModal } from '../../../components/modals/DeleteConfirmModal';
+
+export interface AccountStatus {
+  status: 'NOT_ACTIVATED' | 'ACTIVE' | 'ATTENTION_REQUIRED' | 'DEACTIVATED';
+  email?: string | null;
+  loginEmail?: string | null;
+  phone?: string | null;
+  familyId?: string | null;
+  isHead?: boolean;
+  mustChangePassword?: boolean;
+  createdAt?: string | null;
+  reason?: string | null;
+  message?: string | null;
+}
 
 interface Patient {
   id: string;
   displayId?: string;
   fullName: string;
   phone: string;
-  email?: string;
+  email?: string | null;
+  familyId?: string | null;
+  isFamilyHead?: boolean;
 }
 
 interface Appointment {
@@ -34,6 +53,8 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
   
   const [patient, setPatient] = useState<Patient | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [family, setFamily] = useState<FamilyGroup | null>(null);
+  const [isFamilyLoading, setIsFamilyLoading] = useState(false);
   
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +62,83 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [updateBanner, setUpdateBanner] = useState<string | null>(null);
+  
+  // Temporary Manual Delete State - Patient
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Temporary Manual Delete State - Appointment
+  const [aptToDelete, setAptToDelete] = useState<Appointment | null>(null);
+  const [isAptDeleteModalOpen, setIsAptDeleteModalOpen] = useState(false);
+  const [isAptDeleting, setIsAptDeleting] = useState(false);
+  const [aptDeleteError, setAptDeleteError] = useState<string | null>(null);
+
+  // Patient Portal Account State
+  const [accountStatus, setAccountStatus] = useState<AccountStatus | null>(null);
+  const [isActivatingAccount, setIsActivatingAccount] = useState(false);
+  const [isTogglingAccount, setIsTogglingAccount] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [accountSuccess, setAccountSuccess] = useState<string | null>(null);
+
+  const handleDeletePatient = async () => {
+    if (!patient?.id) return;
+    try {
+      setIsDeleting(true);
+      setDeleteError(null);
+      await apiClient(`/api/v1/patients/${patient.id}`, { method: 'DELETE' });
+      navigate('/staff/patients');
+    } catch (err: any) {
+      if (err.status === 409) {
+        setDeleteError(err.details?.detail || 'Cannot delete patient: this record has active or confirmed appointments. Please cancel or delete the appointments first.');
+      } else {
+        setDeleteError(err.details?.detail || err.message || 'Failed to delete patient');
+      }
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteAppointment = async () => {
+    if (!aptToDelete) return;
+    try {
+      setIsAptDeleting(true);
+      setAptDeleteError(null);
+      await apiClient(`/api/v1/appointments/${aptToDelete.id}`, { method: 'DELETE' });
+      setAppointments(prev => prev.filter(a => a.id !== aptToDelete.id));
+      setIsAptDeleteModalOpen(false);
+      setAptToDelete(null);
+    } catch (err: any) {
+      setAptDeleteError(err.details?.detail || err.message || 'Failed to delete appointment');
+    } finally {
+      setIsAptDeleting(false);
+    }
+  };
+  
   const LIMIT = 5;
+
+  const handlePatientUpdated = (updated: EditablePatient) => {
+    setPatient((prev) =>
+      prev
+        ? {
+            ...prev,
+            fullName: updated.fullName,
+            phone: updated.phone,
+            email: updated.email,
+          }
+        : null
+    );
+    setUpdateBanner('Patient demographics updated successfully.');
+    setTimeout(() => {
+      setUpdateBanner(null);
+    }, 4000);
+  };
 
   const fetchPatientData = async () => {
     setIsLoading(true);
     setError(null);
+    setFamily(null);
     try {
       const p = await apiClient<Patient>(`/api/v1/patients/${id}`);
       setPatient(p);
@@ -55,10 +148,68 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
       if (response.data.length < LIMIT) {
         setHasMore(false);
       }
+
+      if (p.familyId) {
+        setIsFamilyLoading(true);
+        try {
+          const fam = await apiClient<FamilyGroup>(`/api/v1/patients/${id}/family`);
+          setFamily(fam);
+        } catch (famErr) {
+          console.warn('Failed to load family relationship:', famErr);
+        } finally {
+          setIsFamilyLoading(false);
+        }
+      }
+
+      // Fetch patient portal account status
+      try {
+        const acc = await apiClient<AccountStatus>(`/api/v1/patients/${id}/account`);
+        setAccountStatus(acc);
+      } catch (accErr) {
+        console.warn('Failed to load portal account status:', accErr);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load patient details');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleActivateAccount = async () => {
+    if (!patient?.id) return;
+    try {
+      setIsActivatingAccount(true);
+      setAccountError(null);
+      setAccountSuccess(null);
+      const res = await apiClient<{ success: boolean; email: string; message: string }>(
+        `/api/v1/patients/${patient.id}/activate-account`,
+        { method: 'POST' }
+      );
+      setAccountStatus(prev => prev ? { ...prev, status: 'ACTIVE', email: res.email } : null);
+      setAccountSuccess(`Portal account activated! Login ID: ${res.email}. Initial password: Phone without +91.`);
+    } catch (err: any) {
+      const detail = err.details?.detail;
+      const msg = typeof detail === 'string' ? detail : (detail?.message || err.message || 'Failed to activate portal account');
+      setAccountError(msg);
+    } finally {
+      setIsActivatingAccount(false);
+    }
+  };
+
+  const handleToggleAccount = async (action: 'deactivate' | 'reactivate') => {
+    if (!patient?.id) return;
+    try {
+      setIsTogglingAccount(true);
+      setAccountError(null);
+      setAccountSuccess(null);
+      await apiClient(`/api/v1/patients/${patient.id}/${action}-account`, { method: 'POST' });
+      const nextStatus = action === 'deactivate' ? 'DEACTIVATED' : 'ACTIVE';
+      setAccountStatus(prev => prev ? { ...prev, status: nextStatus } : null);
+      setAccountSuccess(action === 'deactivate' ? 'Portal account deactivated.' : 'Portal account reactivated.');
+    } catch (err: any) {
+      setAccountError(err.details?.detail || err.message || `Failed to ${action} account`);
+    } finally {
+      setIsTogglingAccount(false);
     }
   };
 
@@ -127,27 +278,68 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
         </button>
       </div>
 
+      {updateBanner && (
+        <div className="flex items-center gap-2 p-3.5 sm:p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs sm:text-sm">
+          <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 flex-shrink-0" />
+          <span>{updateBanner}</span>
+        </div>
+      )}
+
       <div className="bg-white shadow-sm rounded-2xl overflow-hidden border border-[#E8E2D5]">
         <div className="p-6 sm:p-8 bg-gradient-to-r from-[#FAF3E0]/60 to-transparent">
-          <div className="flex items-center space-x-5">
-            <div className="h-16 w-16 bg-gradient-to-br from-[#E5B22D] to-[#B8871B] rounded-2xl flex items-center justify-center flex-shrink-0 text-[#141518] text-2xl font-bold shadow-md">
-              {patient.fullName.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-zinc-900 tracking-tight">{patient.fullName}</h1>
-              <div className="mt-2 flex flex-col sm:flex-row sm:space-x-6 space-y-2 sm:space-y-0 text-sm text-zinc-500">
-                <a href={`tel:${patient.phone}`} className="flex items-center hover:text-[#8C6B14] transition-colors">
-                  <Phone className="w-4 h-4 mr-1.5 text-zinc-400" />
-                  {patient.phone}
-                </a>
-                {patient.email && (
-                  <a href={`mailto:${patient.email}`} className="flex items-center hover:text-[#8C6B14] transition-colors">
-                    <Mail className="w-4 h-4 mr-1.5 text-zinc-400" />
-                    {patient.email}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center space-x-5 min-w-0">
+              <div className="h-16 w-16 bg-gradient-to-br from-[#E5B22D] to-[#B8871B] rounded-2xl flex items-center justify-center flex-shrink-0 text-[#141518] text-2xl font-bold shadow-md">
+                {patient.fullName.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-3">
+                  <h1 className="text-2xl font-bold text-zinc-900 tracking-tight truncate">{patient.fullName}</h1>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider text-zinc-700 bg-white hover:bg-[#FAF3E0] border border-[#E2DACB] hover:border-[#DCA51B] transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="Edit patient demographics"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#8C6B14]" />
+                    <span>Edit</span>
+                  </button>
+                  {isManualDeleteEnabled() && (
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 hover:border-rose-300 transition-all cursor-pointer shadow-2xs active:scale-95"
+                      title="Delete patient"
+                      aria-label="Delete patient"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-col sm:flex-row sm:space-x-6 space-y-2 sm:space-y-0 text-sm text-zinc-500">
+                  <a href={`tel:${patient.phone}`} className="flex items-center hover:text-[#8C6B14] transition-colors">
+                    <Phone className="w-4 h-4 mr-1.5 text-zinc-400" />
+                    {patient.phone}
                   </a>
-                )}
+                  {patient.email && (
+                    <a href={`mailto:${patient.email}`} className="flex items-center hover:text-[#8C6B14] transition-colors">
+                      <Mail className="w-4 h-4 mr-1.5 text-zinc-400" />
+                      {patient.email}
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
+
+            <FamilyRelationshipCard
+              currentPatientId={patient.id}
+              isFamilyHead={patient.isFamilyHead}
+              familyId={patient.familyId}
+              family={family}
+              isLoading={isFamilyLoading}
+              onNavigateToHead={(headId) => navigate(`/staff/patients/${headId}`)}
+            />
           </div>
         </div>
         
@@ -163,6 +355,101 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
             </div>
           </dl>
         </div>
+      </div>
+
+      {/* Account Management Card */}
+      <div data-testid="patient-portal-account-card" className="bg-white shadow-sm rounded-2xl overflow-hidden border border-[#E8E2D5]">
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="p-2.5 rounded-2xl bg-[#DCA51B]/15 text-[#8C6B14] border border-[#DCA51B]/30 flex-shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-base font-bold text-zinc-900">Patient Portal Account</h3>
+                {accountStatus?.status === 'ACTIVE' && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Active
+                  </span>
+                )}
+                {accountStatus?.status === 'NOT_ACTIVATED' && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-zinc-100 text-zinc-600 border border-zinc-200">
+                    Not Activated
+                  </span>
+                )}
+                {accountStatus?.status === 'ATTENTION_REQUIRED' && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
+                    Attention Required
+                  </span>
+                )}
+                {accountStatus?.status === 'DEACTIVATED' && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
+                    Deactivated
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500 mt-1">
+                {accountStatus?.status === 'ACTIVE' && `Login Email: ${accountStatus.email || accountStatus.loginEmail || patient.email || 'N/A'}`}
+                {accountStatus?.status === 'NOT_ACTIVATED' && "Patient does not yet have active portal access. Activate to grant portal credentials."}
+                {accountStatus?.status === 'ATTENTION_REQUIRED' && (accountStatus.reason || accountStatus.message || "Please update patient demographics to enable portal access.")}
+                {accountStatus?.status === 'DEACTIVATED' && "Account is deactivated. Patient cannot log in."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 flex-shrink-0">
+            {accountStatus?.status === 'NOT_ACTIVATED' && (
+              <button
+                type="button"
+                data-testid="activate-account-btn"
+                onClick={handleActivateAccount}
+                disabled={isActivatingAccount}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-[#E5B22D] via-[#DCA51B] to-[#C49216] text-[#141518] shadow-sm hover:shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+              >
+                {isActivatingAccount ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
+                <span>Activate Account</span>
+              </button>
+            )}
+
+            {accountStatus?.status === 'ACTIVE' && (
+              <button
+                type="button"
+                onClick={() => handleToggleAccount('deactivate')}
+                disabled={isTogglingAccount}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isTogglingAccount ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                <span>Deactivate Access</span>
+              </button>
+            )}
+
+            {accountStatus?.status === 'DEACTIVATED' && (
+              <button
+                type="button"
+                onClick={() => handleToggleAccount('reactivate')}
+                disabled={isTogglingAccount}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider text-emerald-700 bg-white hover:bg-emerald-50 border border-emerald-200 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isTogglingAccount ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Unlock className="w-3.5 h-3.5" />}
+                <span>Reactivate Access</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Account Messages / Notices */}
+        {accountError && (
+          <div className="p-3.5 mx-6 mb-5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2 text-rose-700 text-xs">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>{accountError}</span>
+          </div>
+        )}
+        {accountSuccess && (
+          <div className="p-3.5 mx-6 mb-5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2 text-emerald-800 text-xs">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>{accountSuccess}</span>
+          </div>
+        )}
       </div>
 
       <div className="mt-8">
@@ -215,7 +502,22 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
                             </div>
                           </div>
                         </div>
-                        <div className="flex-shrink-0">
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {isManualDeleteEnabled() && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setAptToDelete(apt);
+                                setIsAptDeleteModalOpen(true);
+                              }}
+                              className="p-1.5 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                              title="Delete appointment"
+                              aria-label="Delete appointment"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                           <ChevronRight className="h-5 w-5 text-zinc-400" />
                         </div>
                       </div>
@@ -239,6 +541,58 @@ export const PatientDetail = () => {  // Formatting handled by imported global u
           </div>
         )}
       </div>
+
+      {patient && (
+        <EditPatientModal
+          isOpen={isEditOpen}
+          onClose={() => setIsEditOpen(false)}
+          patient={patient}
+          onPatientUpdated={handlePatientUpdated}
+        />
+      )}
+
+      {isManualDeleteEnabled() && (
+        <>
+          <DeleteConfirmModal
+            isOpen={isDeleteModalOpen}
+            title="Delete This Record?"
+            recordType="Patient Profile"
+            recordContext={[
+              { label: 'Patient Name', value: patient?.fullName || 'Unknown' },
+              { label: 'Phone', value: patient?.phone || 'N/A' },
+              { label: 'Patient ID', value: patient?.displayId || patient?.id }
+            ]}
+            relationshipWarning="Deleting this patient will soft-delete their profile and unlink any family head relationships. Deletion will be rejected if active or scheduled appointments exist."
+            isDeleting={isDeleting}
+            error={deleteError}
+            onConfirm={handleDeletePatient}
+            onCancel={() => {
+              setIsDeleteModalOpen(false);
+              setDeleteError(null);
+            }}
+          />
+
+          <DeleteConfirmModal
+            isOpen={isAptDeleteModalOpen}
+            title="Delete This Record?"
+            recordType="Appointment"
+            recordContext={[
+              { label: 'Treatment', value: aptToDelete?.treatment || 'General Visit' },
+              { label: 'Date & Time', value: aptToDelete?.startsAt ? formatDateTime(aptToDelete.startsAt) : 'N/A' },
+              { label: 'Reference ID', value: aptToDelete?.id }
+            ]}
+            relationshipWarning="Deleting this appointment will unlink any associated inquiry and remove clinical notes attached specifically to this visit. The patient profile will remain intact."
+            isDeleting={isAptDeleting}
+            error={aptDeleteError}
+            onConfirm={handleDeleteAppointment}
+            onCancel={() => {
+              setIsAptDeleteModalOpen(false);
+              setAptToDelete(null);
+              setAptDeleteError(null);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+@import './fonts.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -111,9 +112,14 @@
     width: 5px;
     height: 5px;
   }
+  .custom-scrollbar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
-    margin: 8px 0;
+    margin: 4px 0;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
     background: rgba(220, 165, 27, 0.4);
@@ -228,6 +234,7 @@
   .theme-btn,
   .button {
     --gold: #DCA51B;
+    --gold-text: #8C5D00;
     --gold-glow: rgba(220, 165, 27, 0.35);
     --dark: #141518;
 
@@ -235,10 +242,10 @@
     position: relative;
     padding: 0.625rem 1.625rem;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--gold);
+    color: var(--gold-text);
     border: 2px solid var(--gold);
     border-radius: 34px;
     background-color: transparent;
@@ -248,6 +255,15 @@
     gap: 0.5rem;
     text-decoration: none;
     transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* On dark backgrounds, outline button text uses radiant gold #DCA51B (contrast > 10:1) */
+  .bg-\[\#141518\] .btn-gold-luxury,
+  .bg-\[\#121316\] .btn-gold-luxury,
+  .bg-\[\#0D0E12\] .btn-gold-luxury,
+  .bg-\[\#111111\] .btn-gold-luxury,
+  .bg-black .btn-gold-luxury {
+    color: var(--gold);
   }
 
   .btn-gold-luxury:hover,
@@ -1091,16 +1107,16 @@
 
 .neu-input {
   background-color: #FAF7F2 !important;
-  box-shadow: inset 3px 3px 6px #E5DFD3, inset -3px -3px 6px #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid #E2DACB !important;
   color: #1E293B !important;
   outline: none !important;
   transition: all 0.2s ease;
 }
 
 .neu-input:focus {
-  border-color: #DC95FF !important;
-  box-shadow: inset 3px 3px 6px #E5DFD3, inset -3px -3px 6px #FFFFFF, 0 0 0 3px rgba(220, 149, 255, 0.25) !important;
+  border-color: #DCA51B !important;
+  box-shadow: 0 0 0 2px rgba(220, 165, 27, 0.25) !important;
 }
 
 /* ============================================================
@@ -1168,11 +1184,11 @@
   color: #0F172A !important;
 }
 
-.portal-neumorphic .text-white:not(.portal-chart-tooltip):not(.portal-chart-tooltip *),
-.portal-neumorphic .text-zinc-100:not(.portal-chart-tooltip):not(.portal-chart-tooltip *),
-.portal-neumorphic .text-zinc-200:not(.portal-chart-tooltip):not(.portal-chart-tooltip *),
-.portal-neumorphic .text-gray-900:not(.portal-chart-tooltip):not(.portal-chart-tooltip *),
-.portal-neumorphic .text-zinc-900:not(.portal-chart-tooltip):not(.portal-chart-tooltip *) {
+.portal-neumorphic .text-white:not(.portal-chart-tooltip):not(.portal-chart-tooltip *):not(.blog-filter-tab-active):not(.blog-filter-tab-active *):not(.blog-tab-label):not(.blog-tab-badge),
+.portal-neumorphic .text-zinc-100:not(.portal-chart-tooltip):not(.portal-chart-tooltip *):not(.blog-filter-tab-active):not(.blog-filter-tab-active *):not(.blog-tab-label):not(.blog-tab-badge),
+.portal-neumorphic .text-zinc-200:not(.portal-chart-tooltip):not(.portal-chart-tooltip *):not(.blog-filter-tab-active):not(.blog-filter-tab-active *):not(.blog-tab-label):not(.blog-tab-badge),
+.portal-neumorphic .text-gray-900:not(.portal-chart-tooltip):not(.portal-chart-tooltip *):not(.blog-filter-tab-active):not(.blog-filter-tab-active *):not(.blog-tab-label):not(.blog-tab-badge),
+.portal-neumorphic .text-zinc-900:not(.portal-chart-tooltip):not(.portal-chart-tooltip *):not(.blog-filter-tab-active):not(.blog-filter-tab-active *):not(.blog-tab-label):not(.blog-tab-badge) {
   color: #1E293B !important;
 }
 
@@ -1189,13 +1205,13 @@
 }
 
 /* Form Inputs, Selects, Textareas inside Neumorphic Portal */
-.portal-neumorphic input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+.portal-neumorphic input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not(.global-search-input),
 .portal-neumorphic select,
 .portal-neumorphic textarea {
   background-color: #FAF7F2 !important;
   color: #1E293B !important;
-  box-shadow: inset 3px 3px 6px #E5DFD3, inset -3px -3px 6px #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  border: 1px solid #E2DACB !important;
   border-radius: 0.875rem !important;
 }
 
@@ -1204,11 +1220,11 @@
   color: #94A3B8 !important;
 }
 
-.portal-neumorphic input:focus,
+.portal-neumorphic input:not(.global-search-input):focus,
 .portal-neumorphic select:focus,
 .portal-neumorphic textarea:focus {
-  border-color: #DC95FF !important;
-  box-shadow: inset 3px 3px 6px #E5DFD3, inset -3px -3px 6px #FFFFFF, 0 0 0 3px rgba(220, 149, 255, 0.28) !important;
+  border-color: #DCA51B !important;
+  box-shadow: 0 0 0 2px rgba(220, 165, 27, 0.25) !important;
   outline: none !important;
 }
 
@@ -1216,6 +1232,42 @@
 .portal-neumorphic option {
   background-color: #FAF7F2 !important;
   color: #1E293B !important;
+}
+
+/* ==========================================================================
+   Global Browser Autofill Fix: Keep inputs matching warm ivory & high-contrast dark text
+   ========================================================================== */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus,
+select:-webkit-autofill:active {
+  -webkit-text-fill-color: #0F172A !important;
+  color: #0F172A !important;
+  caret-color: #0F172A !important;
+  -webkit-box-shadow: 0 0 0 1000px #FAF7F2 inset !important;
+  box-shadow: 0 0 0 1000px #FAF7F2 inset !important;
+  transition: background-color 5000s ease-in-out 0s !important;
+  font-weight: 600 !important;
+}
+
+/* Form Inputs, Selects, Textareas inside Neumorphic Portal */
+.portal-neumorphic input:-webkit-autofill,
+.portal-neumorphic input:-webkit-autofill:hover,
+.portal-neumorphic input:-webkit-autofill:focus,
+.portal-neumorphic input:-webkit-autofill:active {
+  -webkit-text-fill-color: #0F172A !important;
+  color: #0F172A !important;
+  caret-color: #0F172A !important;
+  -webkit-box-shadow: 0 0 0 1000px #FAF7F2 inset !important;
+  box-shadow: 0 0 0 1000px #FAF7F2 inset !important;
 }
 
 /* Tables inside Neumorphic Portal */
@@ -1360,32 +1412,33 @@
   box-shadow: 2px 2px 5px #E5DFD3, -2px -2px 5px #FFFFFF !important;
 }
 
-/* Theme Dual Accents: #FFF4BF & #DC95FF */
+/* Theme Dual Accents: Gold Palette */
 .portal-neumorphic .theme-primary-gradient {
-  background: linear-gradient(135deg, #DC95FF 0%, #FFF4BF 100%) !important;
-  color: #3B0764 !important;
+  background: linear-gradient(135deg, #E5B22D 0%, #DCA51B 50%, #C49216 100%) !important;
+  color: #141518 !important;
 }
 
 .portal-neumorphic [class*="from-[#E5B22D]"] {
-  background: linear-gradient(135deg, #DC95FF 0%, #FFF4BF 100%) !important;
-  color: #3B0764 !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 4px 4px 10px rgba(220, 149, 255, 0.35), -4px -4px 10px #FFFFFF !important;
+  background: linear-gradient(135deg, #E5B22D 0%, #DCA51B 50%, #C49216 100%) !important;
+  color: #141518 !important;
+  border: 1px solid rgba(220, 165, 27, 0.4) !important;
+  box-shadow: 0 4px 12px rgba(220, 165, 27, 0.25) !important;
 }
 
 .portal-neumorphic [class*="from-[#E5B22D]"]:hover {
-  background: linear-gradient(135deg, #D484FC 0%, #FFF8D6 100%) !important;
-  box-shadow: 6px 6px 14px rgba(220, 149, 255, 0.5), -6px -6px 14px #FFFFFF !important;
+  background: linear-gradient(135deg, #EDBC38 0%, #E5B22D 50%, #DCA51B 100%) !important;
+  box-shadow: 0 6px 16px rgba(220, 165, 27, 0.35) !important;
   transform: translateY(-1px);
 }
 
-/* Modals & Dialogs within Neumorphic Portal */
-.portal-neumorphic [role="dialog"] {
-  background-color: #FAF7F2 !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  box-shadow: 16px 16px 36px #DCD5C7, -16px -16px 36px #FFFFFF !important;
-  color: #1E293B !important;
-  border-radius: 1.75rem !important;
+/* Modals & Dialogs within Neumorphic Portal: clean natural card shadow with zero white/dark glow */
+.portal-neumorphic [role="dialog"],
+.portal-neumorphic .modal-card,
+.portal-neumorphic div[class*="rounded-2xl"][class*="max-w-md"],
+.portal-neumorphic div[class*="rounded-3xl"][class*="max-w-lg"],
+.portal-neumorphic div[class*="rounded-2xl"][class*="max-w-lg"] {
+  box-shadow: 0 16px 36px rgba(20, 21, 24, 0.08) !important;
+  border: 1px solid #E8E2D5 !important;
 }
 
 /* Scrollbars within Neumorphic Portal */
@@ -1430,3 +1483,146 @@
   background-color: #0D0E12 !important;
   color: #F3F4F6 !important;
 }
+
+/* ==========================================================================
+   Global Theme Select & Dropdown Styling (Clinical Luxury Theme)
+   ========================================================================== */
+select {
+  background-color: #FFFFFF;
+  color: #18181B;
+  border-color: #E2DACB;
+}
+
+select:focus {
+  outline: none;
+  border-color: #DCA51B !important;
+  box-shadow: 0 0 0 2px rgba(220, 165, 27, 0.25) !important;
+}
+
+/* Dropdown option menu items styling */
+select option {
+  background-color: #FAF7F2 !important;
+  color: #18181B !important;
+  font-weight: 500;
+  padding: 10px 14px;
+}
+
+select option:hover,
+select option:focus,
+select option:checked {
+  background-color: #DCA51B !important;
+  color: #141518 !important;
+  font-weight: 700;
+}
+
+/* Override browser default blue selection color on select options where supported */
+select:-internal-list-box option:checked,
+select option:checked {
+  background-color: #DCA51B !important;
+  color: #141518 !important;
+}
+
+/* ==========================================================================
+   BLOG MANAGEMENT FILTER TABS - HIGH CONTRAST (WCAG 2.2 AA)
+   Color Scheme:
+   - Active: Background #171717, Text #FFFFFF, Badge #E5AD16, Badge Text #171717
+   - Inactive: Background #F8F5EF, Text #263449, Badge #EAE4D9, Badge Text #52647A
+   - Hover: Background #FAF3E0, Text #171717, Badge Background rgba(229,173,22,0.3)
+   - Focus: Visible Gold Ring (#E5AD16)
+   ========================================================================== */
+
+/* Active / Selected Tab Container */
+.portal-neumorphic .blog-filter-tab-active,
+.blog-filter-tab.blog-filter-tab-active,
+button.blog-filter-tab-active {
+  background-color: #171717 !important;
+  color: #FFFFFF !important;
+  border-color: #171717 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Active Tab Label - Pure White */
+.portal-neumorphic .blog-filter-tab-active .blog-tab-label,
+.blog-filter-tab-active .blog-tab-label,
+button.blog-filter-tab-active .blog-tab-label,
+.portal-neumorphic button.blog-filter-tab-active span.blog-tab-label {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Active Tab Count Badge - Gold background, Dark Black text */
+.portal-neumorphic .blog-filter-tab-active .blog-tab-badge,
+.blog-filter-tab-active .blog-tab-badge,
+button.blog-filter-tab-active .blog-tab-badge,
+.portal-neumorphic button.blog-filter-tab-active span.blog-tab-badge {
+  background-color: #E5AD16 !important;
+  color: #171717 !important;
+  -webkit-text-fill-color: #171717 !important;
+  font-weight: 800 !important;
+}
+
+/* Inactive Tabs Container - Warm off-white */
+.portal-neumorphic .blog-filter-tab-inactive,
+.blog-filter-tab.blog-filter-tab-inactive,
+button.blog-filter-tab-inactive {
+  background-color: #F8F5EF !important;
+  color: #263449 !important;
+  border: 1px solid #E8E2D5 !important;
+  box-shadow: none !important;
+}
+
+/* Inactive Tab Label - Dark navy/charcoal */
+.portal-neumorphic .blog-filter-tab-inactive .blog-tab-label,
+.blog-filter-tab-inactive .blog-tab-label,
+button.blog-filter-tab-inactive .blog-tab-label,
+.portal-neumorphic button.blog-filter-tab-inactive span.blog-tab-label {
+  color: #263449 !important;
+  -webkit-text-fill-color: #263449 !important;
+}
+
+/* Inactive Tab Count Badge - Muted dark blue text */
+.portal-neumorphic .blog-filter-tab-inactive .blog-tab-badge,
+.blog-filter-tab-inactive .blog-tab-badge,
+button.blog-filter-tab-inactive .blog-tab-badge,
+.portal-neumorphic button.blog-filter-tab-inactive span.blog-tab-badge {
+  background-color: #EAE4D9 !important;
+  color: #52647A !important;
+  -webkit-text-fill-color: #52647A !important;
+  font-weight: 700 !important;
+}
+
+/* Hover State for Inactive Tabs - Crisp white lift, warm stone border, dark readable text */
+.portal-neumorphic .blog-filter-tab-inactive:hover,
+.blog-filter-tab-inactive:hover,
+button.blog-filter-tab-inactive:hover {
+  background-color: #FFFFFF !important;
+  border-color: #C4B29C !important;
+  color: #141518 !important;
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.06) !important;
+}
+
+.portal-neumorphic .blog-filter-tab-inactive:hover .blog-tab-label,
+.blog-filter-tab-inactive:hover .blog-tab-label,
+button.blog-filter-tab-inactive:hover .blog-tab-label,
+.portal-neumorphic button.blog-filter-tab-inactive:hover span.blog-tab-label {
+  color: #141518 !important;
+  -webkit-text-fill-color: #141518 !important;
+}
+
+.portal-neumorphic .blog-filter-tab-inactive:hover .blog-tab-badge,
+.blog-filter-tab-inactive:hover .blog-tab-badge,
+button.blog-filter-tab-inactive:hover .blog-tab-badge,
+.portal-neumorphic button.blog-filter-tab-inactive:hover span.blog-tab-badge {
+  background-color: #E5DDD0 !important;
+  color: #141518 !important;
+  -webkit-text-fill-color: #141518 !important;
+}
+
+/* Keyboard Focus Ring */
+.blog-filter-tab:focus-visible,
+.portal-neumorphic .blog-filter-tab:focus-visible,
+button.blog-filter-tab:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px #FAF7F2, 0 0 0 4px #E5AD16 !important;
+}
+

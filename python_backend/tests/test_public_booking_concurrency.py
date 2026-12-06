@@ -20,7 +20,8 @@ async def test_concurrent_public_booking_patient_uniqueness(client: AsyncClient,
         "desiredTreatment": "Exam",
         "startsAt": start_time.isoformat(),
         "endsAt": end_time.isoformat(),
-        "captcha_token": "valid_dummy_token"
+        "captcha_token": "valid_dummy_token",
+        "privacyConsent": True
     }
     
     payload2 = {
@@ -30,7 +31,8 @@ async def test_concurrent_public_booking_patient_uniqueness(client: AsyncClient,
         "desiredTreatment": "Exam",
         "startsAt": start_time.isoformat(),
         "endsAt": end_time.isoformat(),
-        "captcha_token": "valid_dummy_token"
+        "captcha_token": "valid_dummy_token",
+        "privacyConsent": True
     }
     
     reqs = [

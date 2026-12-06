@@ -39,11 +39,11 @@ export const FAQ = () => {
                   onClick={() => toggle(i)}
                   className="w-full py-4 px-4 sm:px-6 flex justify-between items-center text-left cursor-pointer"
                 >
-                  <h4 className={`font-serif font-bold text-sm sm:text-base transition-colors pr-4 ${
-                    isOpen ? 'text-[#DCA51B]' : 'text-zinc-900 group-hover:text-[#DCA51B]'
+                  <h3 className={`font-serif font-bold text-sm sm:text-base transition-colors pr-4 ${
+                    isOpen ? 'text-[#8C5D00]' : 'text-zinc-900 group-hover:text-[#8C5D00]'
                   }`}>
                     {faq.question}
-                  </h4>
+                  </h3>
                   <motion.div
                     animate={{ rotate: isOpen ? 45 : 0 }}
                     transition={{ duration: 0.25 }}

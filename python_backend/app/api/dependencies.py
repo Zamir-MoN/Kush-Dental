@@ -23,11 +23,21 @@ async def get_current_user(
     token = credentials.credentials
     try:
         payload = decode_access_token(token)
-        user_id_str = payload.get("sub")
-        if user_id_str is None:
+        if not isinstance(payload, dict):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-        user_id = UUID(user_id_str)
-    except ValueError:
+            
+        token_type = payload.get("type")
+        if token_type in ("PATIENT_PORTAL", "patient"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token type: patient tokens are not permitted on staff endpoints"
+            )
+            
+        user_id_str = payload.get("sub")
+        if not user_id_str:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        user_id = UUID(str(user_id_str))
+    except (ValueError, TypeError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
     
     user = await user_repo.get_by_id(db, user_id)
@@ -60,14 +70,15 @@ async def verify_csrf_token(request: Request):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF token mismatch")
         
     # Origin validation as defense-in-depth
+    allowed_origins = [o.strip() for o in settings.CORS_ORIGIN.split(",") if o.strip()]
     origin = request.headers.get("origin")
     referer = request.headers.get("referer")
     
     if origin:
-        if origin != settings.CORS_ORIGIN:
+        if origin not in allowed_origins:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Origin")
     elif referer:
-        if not referer.startswith(settings.CORS_ORIGIN):
+        if not any(referer.startswith(o) for o in allowed_origins):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Referer")
 
 async def verify_body_size(request: Request):
@@ -86,3 +97,11 @@ async def verify_body_size(request: Request):
             raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Payload Too Large")
     # Store for FastAPI to use
     request._body = body_bytes
+
+def require_manual_delete_enabled():
+    if not settings.ENABLE_MANUAL_DELETE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Manual deletion is disabled in this environment."
+        )
+

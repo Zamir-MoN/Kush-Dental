@@ -83,8 +83,8 @@ These Terms shall be governed by and construed in accordance with the laws of In
 If you have questions about these Terms, please contact us at:
 
 **Kush Dental Clinic**
-Kush Dental Clinic, Marathahalli, Bangalore
+1st Floor, 522, near Ironhill Restaurant, Kaveri Layout, Marathahalli Village, Marathahalli, Bengaluru, Karnataka 560037, India
 Email: bhdental23@gmail.com
-Phone: 9341131921
+Phone: +91 93411 31921
 
 `;

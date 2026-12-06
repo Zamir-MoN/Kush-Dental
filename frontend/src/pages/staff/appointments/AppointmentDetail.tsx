@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Edit2, AlertCircle, CheckCircle, Ban, RefreshCw, XCircle, Clock, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Edit2, AlertCircle, CheckCircle, Ban, RefreshCw, XCircle, Clock, CheckCircle2, Loader2, UserPlus } from 'lucide-react';
 import { apiClient } from '../../../lib/apiClient';
 import { AppointmentForm } from './AppointmentForm';
 import { formatDate, formatTime, formatDateTime } from '../../../lib/formatters';
+import { FamilyConfirmationModal } from '../../../components/modals/FamilyConfirmationModal';
+import type { FamilyConfirmationData } from '../../../components/modals/FamilyConfirmationModal';
+import { useConfirm } from '../../../context/DialogContext';
 
 interface AppointmentDetailProps {
   isDoctor: boolean;
@@ -14,6 +17,7 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
   const isNew = id === 'new';
   const location = useLocation();
   const navigate = useNavigate();
+  const { confirm } = useConfirm();
 
   const [appointment, setAppointment] = useState<any>(null);
   const [loading, setLoading] = useState(!isNew);
@@ -32,6 +36,13 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+
+  // Family conversion state
+  const [isConverting, setIsConverting] = useState(false);
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [familyModalData, setFamilyModalData] = useState<FamilyConfirmationData | null>(null);
+  const [familyModalError, setFamilyModalError] = useState<string | null>(null);
+  const [confirmingFamily, setConfirmingFamily] = useState(false);
 
   useEffect(() => {
     if (isNew) return;
@@ -79,7 +90,13 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
   };
 
   const handleStatusUpdate = async (status: string) => {
-    if (!window.confirm(`Are you sure you want to change the status to ${status}?`)) return;
+    const ok = await confirm({
+      title: 'Update Appointment Status',
+      message: `Are you sure you want to change the status to ${status}?`,
+      confirmText: 'Update Status',
+      variant: status === 'CANCELLED' ? 'danger' : 'info',
+    });
+    if (!ok) return;
     try {
       setStatusLoading(true);
       setError(null);
@@ -150,14 +167,108 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
     }
   };
 
+  const handleConvertGuestToPatient = async (confirmAddToFamily: boolean = false, familyId?: string) => {
+    if (!appointment || !appointment.id) return;
+    try {
+      setIsConverting(true);
+      setError(null);
+      setFamilyModalError(null);
+
+      const res = await apiClient<any>(`/api/v1/appointments/${appointment.id}/convert`, {
+        method: 'POST',
+        data: {
+          confirmAddToFamily,
+          familyId,
+        },
+      });
+
+      setSuccessMsg(res.message || 'Guest converted to patient successfully.');
+      setShowFamilyModal(false);
+      setFamilyModalData(null);
+      const refreshed = await apiClient<any>(`/api/v1/appointments/${appointment.id}`);
+      setAppointment(refreshed);
+    } catch (err: any) {
+      const errorDetail = err.details?.detail || err.details;
+      if (err.status === 409) {
+        if (errorDetail?.code === 'EXISTING_FAMILY_FOUND') {
+          setFamilyModalData({
+            targetType: 'appointment',
+            targetId: appointment.id,
+            familyHeadName: errorDetail.familyHeadName || 'Existing Family Head',
+            patientName: appointment.guestName || errorDetail.patientName || '',
+            phone: appointment.guestPhone || errorDetail.phone || '',
+            familyId: errorDetail.familyId,
+          });
+          setShowFamilyModal(true);
+          return;
+        } else if (errorDetail?.code === 'AMBIGUOUS_LEGACY_FAMILY') {
+          setError(errorDetail.message || 'Multiple existing patient profiles share this phone number. Please review manually before converting.');
+          return;
+        } else if (errorDetail?.code === 'PATIENT_ALREADY_EXISTS') {
+          setError(errorDetail.message || 'A patient with this name and phone number already exists.');
+          return;
+        }
+      }
+      setError(errorDetail?.message || errorDetail || err.message || 'Failed to convert guest to patient');
+    } finally {
+      setIsConverting(false);
+    }
+  };
+
+  const handleConfirmFamilyAddition = async () => {
+    if (!familyModalData) return;
+    setConfirmingFamily(true);
+    setFamilyModalError(null);
+    try {
+      const res = await apiClient<any>(`/api/v1/appointments/${familyModalData.targetId}/convert`, {
+        method: 'POST',
+        data: {
+          confirmAddToFamily: true,
+          familyId: familyModalData.familyId,
+        },
+      });
+      setShowFamilyModal(false);
+      setFamilyModalData(null);
+      setSuccessMsg(res.message || 'Guest converted to patient and linked to family successfully.');
+      const refreshed = await apiClient<any>(`/api/v1/appointments/${appointment.id}`);
+      setAppointment(refreshed);
+    } catch (err: any) {
+      const errorDetail = err.details?.detail || err.details;
+      setFamilyModalError(errorDetail?.message || errorDetail || err.message || 'Failed to link patient to existing family');
+    } finally {
+      setConfirmingFamily(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'REQUESTED': return 'bg-blue-500/15 text-blue-400 border-blue-500/30';
-      case 'CONFIRMED': return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-      case 'CANCELLED': return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-      case 'COMPLETED': return 'bg-zinc-800 text-zinc-300 border-zinc-700';
-      case 'NO_SHOW': return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
-      default: return 'bg-zinc-800 text-zinc-300 border-zinc-700';
+      case 'REQUESTED': return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'CONFIRMED': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'CANCELLED': return 'bg-rose-50 text-rose-800 border-rose-200';
+      case 'COMPLETED': return 'bg-purple-50 text-purple-700 border-purple-200';
+      case 'NO_SHOW': return 'bg-stone-100 text-stone-700 border-stone-200';
+      default: return 'bg-stone-100 text-stone-700 border-stone-200';
+    }
+  };
+
+  const getCategoryBadge = (category?: string) => {
+    switch (category) {
+      case 'URGENT_VISIT':
+        return {
+          label: 'Urgent Visit',
+          classes: 'bg-red-50 text-red-700 border-red-200'
+        };
+      case 'FOLLOW_UP':
+        return {
+          label: 'Follow-up',
+          classes: 'bg-purple-50 text-purple-700 border-purple-200'
+        };
+      case 'GENERAL':
+      default:
+        return {
+          label: 'General',
+          classes: 'bg-blue-50 text-blue-700 border-blue-200'
+        };
     }
   };
 
@@ -226,10 +337,15 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
         <div className="bg-[#FAF7F2] shadow-[8px_8px_18px_#E5DFD3,-8px_-8px_18px_#FFFFFF] rounded-3xl border border-white/85 p-6 sm:p-8 space-y-8">
           <div className="flex flex-col sm:flex-row justify-between gap-6 pb-6 border-b border-[#E8E2D5]/70">
             <div>
-              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Status</h2>
-              <span className={`inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider border ${getStatusColor(appointment.status)}`}>
-                {appointment.status}
-              </span>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Category & Status</h2>
+              <div className="flex items-center gap-2">
+                <span className={`inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider border ${getCategoryBadge(appointment.category).classes}`}>
+                  {getCategoryBadge(appointment.category).label}
+                </span>
+                <span className={`inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider border ${getStatusColor(appointment.status)}`}>
+                  {appointment.status}
+                </span>
+              </div>
               {appointment.status === 'CANCELLED' && appointment.cancellationReason && (
                 <div className="mt-4 p-3 bg-rose-950/20 border border-rose-500/20 rounded-xl">
                   <h3 className="text-[10px] font-bold uppercase tracking-wider text-rose-500/70 mb-1">Cancellation Reason</h3>
@@ -258,12 +374,12 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
                 </>
               )}
 
-              {appointment.status === 'CONFIRMED' && (
+              {appointment.status === 'COMPLETED' && (
                 <button
-                  onClick={() => navigate('/staff/appointments/new', { state: { prefill: appointment } })}
-                  className="inline-flex items-center px-4 py-2.5 border border-[#DC95FF]/60 text-xs font-bold uppercase tracking-wider rounded-xl shadow-[3px_3px_8px_rgba(220,149,255,0.4),-3px_-3px_8px_#FFFFFF] text-[#3B0764] bg-gradient-to-r from-[#DC95FF] to-[#FFF4BF] hover:shadow-[5px_5px_14px_rgba(220,149,255,0.5),-5px_-5px_14px_#FFFFFF] hover:-translate-y-0.5 transition-all cursor-pointer"
+                  onClick={() => navigate(`/staff/appointments/${appointment.id}/follow-up`)}
+                  className="inline-flex items-center px-4 py-2.5 border border-[#DC95FF]/60 text-xs font-bold uppercase tracking-wider rounded-xl shadow-[3px_3px_8px_rgba(220,149,255,0.4),-3px_-3px_8px_#FFFFFF] text-[#3B0764] bg-gradient-to-r from-[#DC95FF] to-[#FFF4BF] hover:shadow-[5px_5px_14px_rgba(220,149,255,0.5),-5px_-5px_14px_#FFFFFF] hover:-translate-y-0.5 active:scale-95 transition-all cursor-pointer"
                 >
-                  <Clock size={15} className="mr-1.5 text-[#581C87]" /> Schedule Next Appointment
+                  <Clock size={15} className="mr-1.5 text-[#581C87]" /> Schedule Follow-up
                 </button>
               )}
               
@@ -290,75 +406,100 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
 
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             
-            <div className="sm:col-span-2 p-3.5 rounded-xl bg-[#16181E] border border-[#22252E] flex items-center gap-3">
-              <div className="bg-[#DCA51B]/10 p-2 rounded-lg">
-                <Clock size={20} className="text-[#DCA51B]" />
+            {/* Card 1: Requested At (FIND-17) */}
+            <div className="sm:col-span-2 p-3.5 sm:p-4 rounded-2xl bg-[#FAF7F2] border border-white/90 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] flex items-center gap-3.5">
+              <div className="bg-[#FAF7F2] shadow-[inset_2px_2px_4px_#E5DFD3,inset_-2px_-2px_4px_#FFFFFF] border border-white/70 p-2.5 rounded-xl flex items-center justify-center text-[#B8871B] shrink-0">
+                <Clock size={20} className="text-[#B8871B]" />
               </div>
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-zinc-400">Requested At</dt>
-                <dd className="mt-0.5 text-sm font-semibold text-zinc-100">{formatDateTime(appointment.createdAt)}</dd>
+                <dt className="text-xs font-bold uppercase tracking-wider text-slate-500">Requested At</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-800">{formatDateTime(appointment.createdAt)}</dd>
               </div>
             </div>
 
-            <div className="sm:col-span-2 p-4 rounded-xl bg-[#16181E] border border-[#22252E]">
-              <dt className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">Appointment</dt>
+            {/* Card 2: Appointment (FIND-17) */}
+            <div className="sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-[#FAF7F2] border border-white/90 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF]">
+              <dt className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Appointment</dt>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <div className="text-[10px] uppercase text-zinc-500 font-bold mb-1">Date</div>
-                  <dd className="text-sm font-semibold text-zinc-100">{formatDate(appointment.startsAt)}</dd>
+                  <div className="text-[10px] uppercase text-slate-400 font-bold mb-1">Date</div>
+                  <dd className="text-sm font-semibold text-slate-800">{formatDate(appointment.startsAt)}</dd>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-zinc-500 font-bold mb-1">Requested Time</div>
-                  <dd className="text-sm font-semibold text-zinc-100">{formatTime(appointment.startsAt)}</dd>
+                  <div className="text-[10px] uppercase text-slate-400 font-bold mb-1">Requested Time</div>
+                  <dd className="text-sm font-semibold text-slate-800">{formatTime(appointment.startsAt)}</dd>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-zinc-500 font-bold mb-1">Treatment</div>
-                  <dd className="text-sm font-semibold text-white">{appointment.treatment}</dd>
+                  <div className="text-[10px] uppercase text-slate-400 font-bold mb-1">Treatment</div>
+                  <dd className="text-sm font-bold text-slate-900">{appointment.treatment}</dd>
                 </div>
               </div>
             </div>
 
+            {/* Card 3: Patient (FIND-17) */}
             {appointment.patientId ? (
-              <div className="sm:col-span-1 p-4 rounded-xl bg-[#16181E] border border-[#22252E]">
-                <dt className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Patient</dt>
-                <dd className="text-sm font-semibold text-zinc-100 mb-1">
+              <div className="sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-[#FAF7F2] border border-white/90 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF]">
+                <dt className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Patient</dt>
+                <dd className="text-sm font-bold text-slate-900 mb-1">
                   {appointment.patient?.fullName || 'Unknown'}
                 </dd>
-                <div className="text-xs font-mono text-zinc-400">
+                <div className="text-xs font-mono text-slate-500">
                   ID: {appointment.patient?.displayId || appointment.patientId.substring(0,8)}
                 </div>
               </div>
             ) : (
-              <div className="sm:col-span-1 p-4 rounded-xl bg-[#2A1D0B] border border-[#DCA51B]/40">
-                <dt className="text-xs font-bold uppercase tracking-wider text-[#DCA51B] mb-2">Guest Request (No Patient)</dt>
-                <dd className="text-sm font-semibold text-zinc-100 break-words mb-2">
-                  {appointment.guestName || 'Unknown'}
-                </dd>
-                <div className="text-xs text-zinc-300 space-y-1">
-                  <div><span className="text-[#DCA51B]/70">Phone:</span> {appointment.guestPhone || 'N/A'}</div>
-                  <div><span className="text-[#DCA51B]/70">Email:</span> {appointment.guestEmail || 'N/A'}</div>
+              <div className="sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-[#FFFBEB] border border-amber-300/80 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF] flex flex-col justify-between">
+                <div>
+                  <dt className="text-xs font-bold uppercase tracking-wider text-amber-800 mb-2">Guest Request (No Patient)</dt>
+                  <dd className="text-sm font-bold text-slate-900 break-words mb-2">
+                    {appointment.guestName || 'Unknown'}
+                  </dd>
+                  <div className="text-xs text-slate-600 space-y-1 mb-4">
+                    <div><span className="text-amber-800/80 font-medium">Phone:</span> {appointment.guestPhone || 'N/A'}</div>
+                    <div><span className="text-amber-800/80 font-medium">Email:</span> {appointment.guestEmail || 'N/A'}</div>
+                  </div>
+                </div>
+                <div>
+                  <button
+                    onClick={() => handleConvertGuestToPatient(false)}
+                    disabled={isConverting}
+                    className="inline-flex items-center justify-center w-full px-3 py-2 bg-[#DCA51B] hover:bg-[#F5C242] text-slate-900 font-bold text-xs rounded-xl shadow-[2px_2px_5px_#E5DFD3] transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {isConverting ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin mr-1.5" />
+                        Converting...
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus size={14} className="mr-1.5" />
+                        Convert to Patient
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             )}
 
-            <div className="sm:col-span-1 p-4 rounded-xl bg-[#16181E] border border-[#22252E]">
+            {/* Card 4: Doctor (Companion Container in Grid) */}
+            <div className="sm:col-span-1 p-4 sm:p-5 rounded-2xl bg-[#FAF7F2] border border-white/90 shadow-[4px_4px_9px_#E5DFD3,-4px_-4px_9px_#FFFFFF]">
               <div className="flex justify-between items-start mb-2">
-                <dt className="text-xs font-bold uppercase tracking-wider text-zinc-400">Doctor</dt>
+                <dt className="text-xs font-bold uppercase tracking-wider text-slate-500">Doctor</dt>
                 {!appointment.doctorId && (
                   <button 
                     onClick={() => setIsAssigning(!isAssigning)}
-                    className="text-[10px] uppercase font-bold text-[#DCA51B] hover:text-[#F5C242] transition-colors cursor-pointer"
+                    className="text-[10px] uppercase font-bold text-[#8C6B14] hover:text-[#B8871B] transition-colors cursor-pointer"
                   >
                     {isAssigning ? 'Cancel' : 'Assign Doctor'}
                   </button>
                 )}
               </div>
               
-              <dd className="text-sm font-semibold text-zinc-100">
+              <dd className="text-sm font-semibold text-slate-800">
                 {appointment.doctorId ? (
                    doctors.find(d => d.id === appointment.doctorId)?.name || `ID: ${appointment.doctorId.substring(0,8)}`
                 ) : (
-                  <span className="text-zinc-500 italic">Unassigned</span>
+                  <span className="text-slate-400 italic">Unassigned</span>
                 )}
               </dd>
               
@@ -367,7 +508,7 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
                   <select
                     value={selectedDoctorId}
                     onChange={(e) => setSelectedDoctorId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0D0E12] border border-[#2A2E3B] rounded-lg text-sm text-zinc-200 focus:ring-1 focus:ring-[#DCA51B]/50 transition-all cursor-pointer font-medium"
+                    className="w-full px-3 py-2 bg-[#FAF7F2] border border-[#E8E2D5] rounded-xl text-sm text-slate-800 shadow-[inset_1.5px_1.5px_3px_#E5DFD3,inset_-1.5px_-1.5px_3px_#FFFFFF] focus:ring-2 focus:ring-[#DCA51B]/40 focus:border-[#DCA51B] transition-all cursor-pointer font-medium outline-none"
                   >
                     <option value="">Select Doctor</option>
                     {doctors.map(d => (
@@ -377,7 +518,7 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
                   <button
                     onClick={handleAssignDoctor}
                     disabled={!selectedDoctorId || statusLoading}
-                    className="w-full px-3 py-2 bg-[#DCA51B] text-black text-xs font-bold uppercase rounded-lg hover:bg-[#F5C242] disabled:opacity-50 transition-all cursor-pointer"
+                    className="w-full px-3 py-2 bg-[#DCA51B] text-slate-900 text-xs font-bold uppercase rounded-xl hover:bg-[#F5C242] shadow-[2px_2px_5px_#E5DFD3] disabled:opacity-50 transition-all cursor-pointer"
                   >
                     {statusLoading ? 'Saving...' : 'Save Assignment'}
                   </button>
@@ -387,56 +528,171 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
             
           </dl>
 
+          {/* Follow-up History & Related Appointments Section (Phase 6) */}
+          <div className="pt-6 border-t border-[#E8E2D5]/70 space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Follow-up History & Related Appointments
+                </h3>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Traceable clinical relationship between visits
+                </p>
+              </div>
+              {appointment.status === 'COMPLETED' && (
+                <Link
+                  to={`/staff/appointments/${appointment.id}/follow-up`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#3B0764] bg-gradient-to-r from-[#DC95FF] to-[#FFF4BF] border border-[#DC95FF]/60 shadow-xs hover:shadow-sm active:scale-95 transition-all"
+                >
+                  <Clock size={13} />
+                  <span>+ Schedule Follow-up</span>
+                </Link>
+              )}
+            </div>
+
+            {/* If this is a follow-up, show its originating appointment */}
+            {appointment.parentAppointment && (
+              <div className="p-4 sm:p-5 bg-white border border-[#E8E2D5] rounded-2xl shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">
+                    Originating Appointment
+                  </span>
+                  <Link
+                    to={`/staff/appointments/${appointment.parentAppointment.id}`}
+                    className="text-xs font-bold text-[#8C6B14] hover:underline flex items-center gap-1"
+                  >
+                    <span>View Original Visit</span>
+                    <span>&rarr;</span>
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <span className="text-zinc-500 block">Date & Time:</span>
+                    <span className="font-semibold text-zinc-900">{formatDateTime(appointment.parentAppointment.startsAt)}</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Treatment:</span>
+                    <span className="font-bold text-zinc-900">{appointment.parentAppointment.treatment}</span>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500 block">Status:</span>
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getStatusColor(appointment.parentAppointment.status)}`}>
+                      {appointment.parentAppointment.status}
+                    </span>
+                  </div>
+                </div>
+                {appointment.followUpNotes && (
+                  <div className="mt-2 pt-2 border-t border-zinc-100">
+                    <span className="text-[11px] font-bold uppercase text-zinc-500 block mb-0.5">Follow-up Clinical Notes:</span>
+                    <p className="text-xs text-zinc-800 bg-[#FAF7F2] p-2.5 rounded-xl border border-[#E2DACB]/60 whitespace-pre-wrap">
+                      {appointment.followUpNotes}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* If this appointment has child follow-ups */}
+            {appointment.followUps && appointment.followUps.length > 0 && (
+              <div className="space-y-3">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  Subsequent Follow-ups ({appointment.followUps.length})
+                </h4>
+                <div className="space-y-2.5">
+                  {appointment.followUps.map((fu: any) => (
+                    <div
+                      key={fu.id}
+                      onClick={() => navigate(`/staff/appointments/${fu.id}`)}
+                      className="p-3.5 sm:p-4 bg-white hover:bg-[#FAF7F2] border border-[#E8E2D5] rounded-2xl shadow-xs transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-zinc-900">{formatDateTime(fu.startsAt)}</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-purple-50 text-purple-700 border border-purple-200">
+                            Follow-up
+                          </span>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${getStatusColor(fu.status)}`}>
+                            {fu.status}
+                          </span>
+                        </div>
+                        <div className="text-xs text-zinc-600 font-medium">
+                          Treatment: <span className="text-zinc-900 font-semibold">{fu.treatment}</span>
+                        </div>
+                        {fu.followUpNotes && (
+                          <p className="text-[11px] text-zinc-500 italic truncate max-w-lg">
+                            Note: {fu.followUpNotes}
+                          </p>
+                        )}
+                      </div>
+                      <div className="shrink-0 flex items-center gap-1.5 text-xs font-bold text-[#8C6B14] hover:underline">
+                        <span>Open Details</span>
+                        <span>&rarr;</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!appointment.parentAppointment && (!appointment.followUps || appointment.followUps.length === 0) && (
+              <div className="p-4 bg-white/70 border border-dashed border-[#E8E2D5] rounded-2xl text-xs text-zinc-500 text-center">
+                {appointment.status === 'COMPLETED' 
+                  ? "No follow-up visits have been scheduled yet for this appointment. Click 'Schedule Follow-up' above to create one."
+                  : "No related follow-up appointments recorded."}
+              </div>
+            )}
+          </div>
+
           {appointment.status === 'COMPLETED' && (
-            <div className="pt-6 border-t border-[#22252E] space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Internal Notes</h3>
+            <div className="pt-6 border-t border-[#E8E2D5]/70 space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Internal Notes</h3>
               
               <div className="space-y-3">
                 {appointment.notes && appointment.notes.length > 0 ? (
                   appointment.notes.map((note: any) => (
-                    <div key={note.id} className="p-4 bg-[#0A0B0E] border border-[#22252E] rounded-xl">
+                    <div key={note.id} className="p-4 sm:p-5 bg-white border border-[#E8E2D5] rounded-2xl shadow-xs">
                       <div className="flex justify-between items-start mb-2">
-                        <div className="text-[10px] uppercase font-bold text-zinc-500">
+                        <div className="text-[11px] uppercase font-bold text-slate-500 tracking-wider">
                           {formatDateTime(note.createdAt)} — {note.author?.email || 'Unknown'} {note.author?.role ? `(${note.author.role})` : ''}
                         </div>
                       </div>
-                      <p className="text-sm text-zinc-300 whitespace-pre-wrap">{note.note}</p>
+                      <p className="text-sm font-medium text-slate-800 whitespace-pre-wrap leading-relaxed">{note.note}</p>
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-zinc-500 italic">No internal notes yet.</p>
+                  <p className="text-sm text-slate-500 italic">No internal notes yet.</p>
                 )}
               </div>
 
               {!isAddingNote ? (
                 <button
                   onClick={() => setIsAddingNote(true)}
-                  className="inline-flex items-center px-4 py-2 border border-[#2A2E3B] rounded-xl shadow-xs text-xs font-bold uppercase tracking-wider text-zinc-200 bg-[#181A22] hover:bg-[#20232E] hover:border-[#DCA51B]/50 transition-colors cursor-pointer"
+                  className="inline-flex items-center px-4 py-2.5 border border-[#D6CDBD] rounded-xl shadow-xs text-xs font-bold uppercase tracking-wider text-slate-800 bg-white hover:bg-stone-50 hover:border-[#DCA51B] transition-all cursor-pointer"
                 >
                   + Add Internal Note
                 </button>
               ) : (
-                <div className="p-4 bg-[#16181E] border border-[#2A2E3B] rounded-xl space-y-3 mt-4">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Add Internal Note</h4>
+                <div className="p-5 bg-white border border-[#E8E2D5] rounded-2xl shadow-sm space-y-3 mt-4">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Add Internal Note</h4>
                   <textarea
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
                     placeholder="Enter internal clinical notes, recommendations, or findings here..."
-                    className="w-full bg-[#0D0E12] border border-[#2A2E3B] rounded-xl p-3 text-sm text-white focus:border-[#DCA51B]/50 focus:ring-1 focus:ring-[#DCA51B]/50 outline-none resize-none"
+                    className="w-full bg-[#FAF7F2] border border-[#D6CDBD] rounded-xl p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#DCA51B] focus:ring-2 focus:ring-[#DCA51B]/20 outline-none resize-none"
                     rows={4}
                   />
                   <div className="flex justify-end gap-3">
                     <button
                       onClick={() => { setIsAddingNote(false); setNewNote(''); }}
                       disabled={noteLoading}
-                      className="px-4 py-2 rounded-xl text-sm font-bold text-zinc-400 hover:text-white hover:bg-[#181A22] transition-colors cursor-pointer"
+                      className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-stone-100 transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       onClick={handleAddNote}
                       disabled={!newNote.trim() || noteLoading}
-                      className="px-4 py-2 rounded-xl text-sm font-bold bg-[#DCA51B] hover:bg-[#F5C242] text-black disabled:opacity-50 transition-colors cursor-pointer"
+                      className="px-4 py-2 rounded-xl text-sm font-bold bg-[#DCA51B] hover:bg-[#C99516] text-slate-950 disabled:opacity-50 transition-colors cursor-pointer shadow-xs"
                     >
                       {noteLoading ? 'Saving...' : 'Save Note'}
                     </button>
@@ -491,6 +747,19 @@ export const AppointmentDetail: React.FC<AppointmentDetailProps> = ({ isDoctor }
           </div>
         </div>
       )}
+
+      <FamilyConfirmationModal
+        isOpen={showFamilyModal}
+        data={familyModalData}
+        isSubmitting={confirmingFamily}
+        error={familyModalError}
+        onConfirm={handleConfirmFamilyAddition}
+        onCancel={() => {
+          setShowFamilyModal(false);
+          setFamilyModalData(null);
+          setFamilyModalError(null);
+        }}
+      />
     </div>
   );
 };

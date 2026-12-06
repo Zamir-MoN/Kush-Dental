@@ -6,17 +6,20 @@ from app.models import User
 pytestmark = pytest.mark.asyncio
 
 async def test_cors_preflight_allowed_origin(client: AsyncClient):
-    headers = {
-        "Origin": settings.CORS_ORIGIN,
-        "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "Content-Type, X-CSRF-Token"
-    }
-    resp = await client.options("/api/v1/auth/login", headers=headers)
-    assert resp.status_code == 200
-    assert resp.headers.get("access-control-allow-origin") == settings.CORS_ORIGIN
-    assert resp.headers.get("access-control-allow-credentials") == "true"
-    assert "POST" in resp.headers.get("access-control-allow-methods", "")
-    assert "X-CSRF-Token" in resp.headers.get("access-control-allow-headers", "")
+    allowed_origins = [o.strip() for o in settings.CORS_ORIGIN.split(",") if o.strip()]
+    assert len(allowed_origins) > 0
+    for origin in allowed_origins:
+        headers = {
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type, X-CSRF-Token"
+        }
+        resp = await client.options("/api/v1/auth/login", headers=headers)
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == origin
+        assert resp.headers.get("access-control-allow-credentials") == "true"
+        assert "POST" in resp.headers.get("access-control-allow-methods", "")
+        assert "X-CSRF-Token" in resp.headers.get("access-control-allow-headers", "")
 
 async def test_cors_preflight_rejected_origin(client: AsyncClient):
     headers = {

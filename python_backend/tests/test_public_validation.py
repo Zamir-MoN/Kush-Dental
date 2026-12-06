@@ -18,7 +18,8 @@ async def test_public_lead_validation_max_length(client: AsyncClient, db_session
         "captcha_token": "1x00000000000000000000AA",
         "desiredTreatment": "Checkup",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     
     res = await client.post("/api/v1/public/leads", json=payload, headers={"Idempotency-Key": ik, "X-Forwarded-For": "10.0.0.100"})
@@ -43,7 +44,8 @@ async def test_public_lead_validation_unicode(client: AsyncClient, db_session: A
         "captcha_token": "1x00000000000000000000AA",
         "desiredTreatment": "Checkup",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     
     res = await client.post("/api/v1/public/leads", json=payload, headers={"Idempotency-Key": ik, "X-Forwarded-For": "10.0.0.101"})
@@ -68,7 +70,8 @@ async def test_public_lead_xss_safe_rendering(client: AsyncClient, db_session: A
         "captcha_token": "1x00000000000000000000AA",
         "desiredTreatment": "<img src=x onerror=alert(1)>",
         "startsAt": now.isoformat(),
-        "endsAt": (now + timedelta(hours=1)).isoformat()
+        "endsAt": (now + timedelta(hours=1)).isoformat(),
+        "privacyConsent": True
     }
     
     res = await client.post("/api/v1/public/leads", json=payload, headers={"Idempotency-Key": ik, "X-Forwarded-For": "10.0.0.102"})

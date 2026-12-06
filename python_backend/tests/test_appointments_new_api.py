@@ -10,12 +10,14 @@ async def test_patient_lookup(client: AsyncClient, staff_auth_headers: dict, db_
     res = await client.get(f"/api/v1/appointments/patient-lookup?phone={db_patient.phone}", headers=staff_auth_headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["fullName"] == db_patient.fullName
-    assert "deletedAt" not in data
+    assert len(data) > 0
+    assert data[0]["fullName"] == db_patient.fullName
+    assert "deletedAt" not in data[0]
     
-    # Not found
+    # Not found returns empty list
     res = await client.get(f"/api/v1/appointments/patient-lookup?phone=999-999999", headers=staff_auth_headers)
-    assert res.status_code == 404
+    assert res.status_code == 200
+    assert res.json() == []
 
     # Unauthenticated denied
     res = await client.get(f"/api/v1/appointments/patient-lookup?phone={db_patient.phone}")

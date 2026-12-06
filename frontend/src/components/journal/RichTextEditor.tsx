@@ -160,9 +160,9 @@ const MenuBar = ({ editor, onAutoFormat }: { editor: Editor | null; onAutoFormat
           type="button"
           onClick={onAutoFormat}
           title="Auto format markdown: headings, bold text, bullet points & paragraphs"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-[#DCA51B]/15 text-[#F5C242] border border-[#DCA51B]/40 hover:bg-[#DCA51B]/25 transition-all shadow-sm cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-[#FFF4BF] text-[#7A5200] border border-[#DCA51B]/45 hover:bg-[#FCE99F] hover:text-zinc-950 transition-all shadow-sm cursor-pointer"
         >
-          <Sparkles size={13} className="text-[#DCA51B]" />
+          <Sparkles size={13} className="text-[#8C5D00]" />
           Format Text
         </button>
       </div>
@@ -172,10 +172,14 @@ const MenuBar = ({ editor, onAutoFormat }: { editor: Editor | null; onAutoFormat
 
 export const RichTextEditor: React.FC<RichTextEditorProps> = ({ content, onChange }) => {
   const initialHtml = React.useMemo(() => formatMarkdownToHtml(content), []);
+  const isInternalUpdateRef = React.useRef(false);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        link: false,
+        underline: false,
+      }),
       Underline,
       TextStyle,
       Color,
@@ -191,6 +195,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ content, onChang
     ],
     content: initialHtml,
     onUpdate: ({ editor }) => {
+      isInternalUpdateRef.current = true;
       onChange(editor.getHTML());
     },
     editorProps: {
@@ -216,17 +221,22 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ content, onChang
     const currentText = editor.getText();
     const formatted = formatMarkdownToHtml(currentHtml || currentText);
     if (formatted) {
-      editor.commands.setContent(formatted);
+      isInternalUpdateRef.current = true;
+      editor.commands.setContent(formatted, { emitUpdate: false });
       onChange(formatted);
     }
   };
 
   // Effect to update editor content when prop changes externally (e.g. AI draft generated)
   React.useEffect(() => {
+    if (isInternalUpdateRef.current) {
+      isInternalUpdateRef.current = false;
+      return;
+    }
     if (editor && content) {
       const formatted = formatMarkdownToHtml(content);
       if (formatted !== editor.getHTML()) {
-        editor.commands.setContent(formatted);
+        editor.commands.setContent(formatted, { emitUpdate: false });
       }
     }
   }, [content, editor]);
@@ -240,3 +250,5 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({ content, onChang
     </div>
   );
 };
+
+export default RichTextEditor;

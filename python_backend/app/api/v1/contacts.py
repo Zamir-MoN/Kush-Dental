@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List
 from uuid import UUID
 from app.db.session import get_db
-from app.api.dependencies import require_roles
+from app.api.dependencies import require_roles, verify_csrf_token, require_manual_delete_enabled
 from app.models import User, Role, ContactStatus, Priority
 from app.schemas.contact import ContactListResponse, ContactResponse, ContactCreate, ContactUpdate
 from app.services import contact_service
@@ -91,16 +91,16 @@ async def update_contact_status(
         await db.rollback()
         raise e
 
-@router.delete("/{contact_id}")
+@router.delete("/{contact_id}", dependencies=[Depends(verify_csrf_token), Depends(require_manual_delete_enabled)])
 async def delete_contact(
     contact_id: UUID = Path(...),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_roles([Role.DOCTOR]))
+    current_user: User = Depends(require_roles([Role.DOCTOR, Role.STAFF, Role.ADMIN]))
 ):
     try:
         await contact_service.delete_contact(db, contact_id, actor_id=current_user.id)
         await db.commit()
-        return {"detail": "Contact deleted"}
+        return {"detail": "Contact deleted", "id": str(contact_id)}
     except Exception as e:
         await db.rollback()
         raise e

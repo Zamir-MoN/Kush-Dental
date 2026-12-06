@@ -110,7 +110,7 @@ describe('ContactDetail Component', () => {
       expect(screen.getByText('Urgent Bob')).toBeInTheDocument();
       expect(screen.getByText('9999999999')).toBeInTheDocument();
       expect(screen.getByText('Convert Lead to Patient')).toBeInTheDocument();
-      expect(screen.queryByText('Create Appointment')).not.toBeInTheDocument();
+      expect(screen.getByText('Create Appointment')).toBeInTheDocument();
     });
   });
 
