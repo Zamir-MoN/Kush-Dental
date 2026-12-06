@@ -598,7 +598,7 @@
 }
 
 .animate-water-ripple {
-  animation: waterDropRipple 6.5s cubic-bezier(0.18, 0.85, 0.4, 1) infinite;
+  animation: waterDropRipple 6.5s cubic-bezier(0.18, 0.85, 0.4, 1) infinite backwards;
   will-change: transform, opacity;
 }
 

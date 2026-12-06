@@ -49,12 +49,15 @@ export const WaterDropRipples: React.FC<{ className?: string }> = ({ className =
         {drop.rings.map((ring, ringIndex) => (
           <div
             key={`center-ring-${ringIndex}`}
-            className="absolute rounded-full border border-[#DCA51B]/40 shadow-[0_0_12px_rgba(220,165,27,0.12),inset_0_0_8px_rgba(220,165,27,0.06)] animate-water-ripple pointer-events-none"
+            className="absolute left-0 top-0 rounded-full border border-[#DCA51B]/20 shadow-[0_0_12px_rgba(220,165,27,0.08)] animate-water-ripple pointer-events-none"
             style={{
               width: `${drop.size}px`,
               height: `${drop.size}px`,
+              opacity: 0,
+              transform: 'translate(-50%, -50%) scale(0)',
               animationDuration: `${drop.duration}s`,
               animationDelay: `${ring.delay}s`,
+              animationFillMode: 'backwards',
             }}
           />
         ))}
